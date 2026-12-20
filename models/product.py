@@ -1,6 +1,6 @@
 """Pydantic models for products at every stage of the pipeline."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from pydantic import BaseModel, Field
 
 
@@ -26,7 +26,7 @@ class Product(BaseModel):
     shipping_days: int | None = None
     delivery_country: str | None = None
     warranty_months: int | None = None
-    collected_at: datetime = Field(default_factory=datetime.utcnow)
+    collected_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class NormalizedProduct(Product):
@@ -60,11 +60,25 @@ class ScoreBreakdown(BaseModel):
     warranty_score: float = 0.0
 
 
+class GoalScore(BaseModel):
+    """Result of the Goal-Based Agent's penalty evaluation."""
+
+    meets_budget: bool = True
+    budget_penalty: float = 0.0
+    meets_ram: bool = True
+    ram_penalty: float = 0.0
+    meets_storage: bool = True
+    storage_penalty: float = 0.0
+    total_penalty: float = 0.0
+    goal_score: float = 100.0
+
+
 class ScoredProduct(BaseModel):
     """Product after the Utility-Based Agent has scored it."""
 
     product: NormalizedProduct
     total_score: float = 0.0
     breakdown: ScoreBreakdown = Field(default_factory=ScoreBreakdown)
+    goal: GoalScore = Field(default_factory=GoalScore)
     rank: int = 0
     positioning: str | None = None
