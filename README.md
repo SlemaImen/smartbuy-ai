@@ -1,6 +1,6 @@
 # SmartBuy AI
 
-Intelligent online shopping assistant that compares Google Shopping offers from different retailers using a **Rule-Based Agent** (eligibility filter) and a **Utility-Based Agent** (scoring & ranking).
+Intelligent online shopping assistant that compares Google Shopping offers from different retailers using a **Goal-Based Agent** (penalty scoring), a **Rule-Based Agent** (eligibility filter), and a **Utility-Based Agent** (scoring & ranking) — inspired by the Goal & Utility-Based decision-making pattern.
 
 ## Project Structure
 
@@ -14,17 +14,20 @@ smartbuy-ai/
 │   ├── customer_request.py         # Pydantic: query → structured criteria
 │   └── product.py                  # Pydantic: Product → Normalized → Scored
 ├── agents/
-│   ├── request_analyzer.py         # Step 1: NL query parsing
+│   ├── request_analyzer.py         # Step 1: NL query parsing (LLM + regex fallback)
 │   ├── rule_based_agent.py         # Step 4: hard-constraint filter
-│   ├── utility_agent.py            # Step 5: utility scoring & ranking
-│   └── recommendation_agent.py     # Step 6: explanation generation
+│   ├── goal_based_agent.py         # Step 5: penalty-based goal scoring
+│   ├── utility_agent.py            # Step 6: utility scoring & ranking
+│   └── recommendation_agent.py     # Step 7: LLM-powered explanations
 ├── tools/
 │   ├── serpapi_google_shopping.py  # Live Google Shopping via SerpApi
+│   ├── llm_client.py               # OpenAI-compatible LLM client
 │   └── product_normalizer.py       # Step 3: normalization & dedup
 ├── graph/
 │   └── shopping_workflow.py        # Pipeline orchestration
 ├── tests/
 │   ├── test_rules.py               # Rule-Based Agent tests
+│   ├── test_goal_agent.py          # Goal-Based Agent tests
 │   ├── test_scoring.py             # Utility-Based Agent tests
 │   └── test_normalizer.py          # Normalizer tests
 ├── ui/
@@ -34,28 +37,54 @@ smartbuy-ai/
 
 ## Quick Start
 
+### 1. Install dependencies
+
 ```bash
+# Create and activate a virtual environment (recommended)
+python -m venv .venv
+
+# Windows (PowerShell)
+.\.venv\Scripts\Activate.ps1
+
+# Linux / macOS
+source .venv/bin/activate
+
+# Install
 pip install -r requirements.txt
+```
+
+### 2. Configure API keys
+
+Copy `.env.example` to `.env` and add your keys. Never put real keys in `.env.example`.
+
+```powershell
+Copy-Item .env.example .env
+# Edit .env and set:
+#   SERPAPI_API_KEY   — required, for Google Shopping search (https://serpapi.com/manage-api-key)
+#   OPENAI_API_KEY    — optional, enables LLM-powered request analysis & recommendations
+#   MODEL_ID          — optional, defaults to gpt-4o-mini
+```
+
+### 3. Run the app
+
+```bash
+# Streamlit UI (opens in browser at http://localhost:8501)
+streamlit run ui/streamlit_app.py
 
 # CLI mode
 python app.py "laptop neuf, 16 Go RAM, SSD 512 Go, budget 1000€, livraison Belgique"
-
-# Streamlit UI
-streamlit run ui/streamlit_app.py
 
 # Run tests
 pytest tests/ -v
 ```
 
-## Live Google Shopping (SerpApi)
+### 4. Use it
 
-Copy `.env.example` to `.env` and add your SerpApi API key from https://serpapi.com/manage-api-key to `.env` only. Do not put keys in `.env.example`:
-
-```powershell
-Copy-Item .env.example .env
-# Edit .env and set SERPAPI_API_KEY to your own key
-streamlit run ui/streamlit_app.py
-```
+1. Open **http://localhost:8501** in your browser
+2. Type a product query in natural language (French or English), for example:
+   > *Je cherche un ordinateur portable neuf pour programmer, avec au moins 16 Go de RAM, un SSD de 512 Go minimum, une bonne autonomie et un budget maximal de 1 000 €. Livraison en Belgique.*
+3. Click **Search** — the app queries Google Shopping, filters, scores, and ranks results
+4. Review the comparison table, utility chart, goal compliance table, and detailed product cards
 
 The connector uses the `google_shopping` engine and maps its `shopping_results` into the project product model. Results are live retailer offers surfaced by Google Shopping; they are not generated from a local product catalog. If the key is missing, SerpApi fails, or no usable offers are found, the app returns a clear message and does not use local demo products. Seller names and links are shown with results.
 
@@ -80,9 +109,43 @@ Start with a single read-only search tool that accepts a validated query and ret
 
 ## Pipeline
 
-1. **Request Analyzer** — extracts category, budget, constraints, preferences
-2. **Product Search** — searches online offers with SerpApi Google Shopping
-3. **Normalizer** — unifies fields, currencies, deduplicates
-4. **Rule-Based Agent** — rejects products that fail hard constraints
-5. **Utility-Based Agent** — scores and ranks eligible products
-6. **Recommendation Agent** — explains rankings, trade-offs, missing data
+```
+User Query
+    │
+    ▼
+1. Request Analyzer (LLM or regex) → structured criteria
+    │
+    ▼
+2. Product Search (SerpApi Google Shopping) → raw offers
+    │
+    ▼
+3. Normalizer → clean, deduplicated products
+    │
+    ▼
+4. Rule-Based Agent → hard-constraint eligibility filter
+    │
+    ▼
+5. Goal-Based Agent → penalty scoring (budget, RAM, storage)
+    │
+    ▼
+6. Utility-Based Agent → multi-criteria weighted ranking
+    │
+    ▼
+7. Recommendation Agent (LLM or template) → explained results
+```
+
+### Agent details
+
+| Agent | Type | Role |
+|-------|------|------|
+| **Rule-Based Agent** | Deterministic | Binary pass/fail filter on hard constraints (budget, RAM, storage, condition, delivery country) |
+| **Goal-Based Agent** | Goal-based | Computes penalty scores proportional to how far a product deviates from each goal. Products that meet all goals score 100/100; violations reduce the score. Uses a configurable `penalty_factor` (default 0.5). |
+| **Utility-Based Agent** | Utility-based | Ranks eligible products by weighted multi-criteria scoring: price, performance, reviews, battery, warranty. Weights are adjustable per category and user preference. |
+
+### LLM integration
+
+When `OPENAI_API_KEY` is set in `.env`, the pipeline uses an LLM (OpenAI-compatible API) for:
+- **Request analysis** — smarter extraction of budget, specs, use case, and automatic priority weight adjustment
+- **Recommendations** — natural language explanations per product (why it ranked there, goal compliance, who it suits)
+
+Without an API key, everything falls back to deterministic regex/template logic — the app works fully offline.
