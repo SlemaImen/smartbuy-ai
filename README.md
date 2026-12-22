@@ -31,7 +31,12 @@ smartbuy-ai/
 │   ├── test_scoring.py             # Utility-Based Agent tests
 │   └── test_normalizer.py          # Normalizer tests
 ├── ui/
-│   └── streamlit_app.py            # Streamlit MVP interface
+│   ├── streamlit_app.py            # Dashboard / home page
+│   ├── translations.py             # i18n: FR, EN, AR, DE translations
+│   └── pages/
+│       ├── 1_Assistant_AI.py       # AI search assistant (chat, pagination, charts)
+│       ├── 2_Comparaison.py        # Side-by-side product comparison
+│       └── 3_Preferences.py        # Scoring weights & delivery preferences
 └── requirements.txt
 ```
 
@@ -149,3 +154,30 @@ When `OPENAI_API_KEY` is set in `.env`, the pipeline uses an LLM (OpenAI-compati
 - **Recommendations** — natural language explanations per product (why it ranked there, goal compliance, who it suits)
 
 Without an API key, everything falls back to deterministic regex/template logic — the app works fully offline.
+
+## Multi-Page UI
+
+The Streamlit interface is split into four pages:
+
+| Page | Description |
+|------|-------------|
+| **Dashboard** (`streamlit_app.py`) | Home page with hero banner, feature overview, recent searches, and how-it-works summary |
+| **Assistant AI** (`pages/1_Assistant_AI.py`) | Conversational search: chat bubbles, progress bar, paginated product cards with score bars, 4 tabs (Recommendations, Comparison table, Charts, Rejected) |
+| **Comparaison** (`pages/2_Comparaison.py`) | Side-by-side product comparison with metrics, score breakdown, goal compliance, and trade-off summary |
+| **Preferences** (`pages/3_Preferences.py`) | Adjustable scoring weights (price, performance, reviews, battery, warranty), delivery country, and currency |
+
+### Translation (i18n)
+
+The UI supports **4 languages**: French, English, Arabic, and German. A language selector appears in the sidebar of every page. Switching language translates all labels, buttons, placeholders, progress messages, and tab titles instantly.
+
+Arabic triggers automatic **right-to-left (RTL)** layout via injected CSS.
+
+All translations are centralized in `ui/translations.py` (~120 keys). To add a language, add a new column to the `T` dictionary and register the display name in `LANGUAGES`.
+
+### Pagination
+
+Product results in the Assistant page are paginated. The user can choose 3, 5, 10, or 20 items per page via a sidebar slider. Navigation buttons (first, previous, next, last) appear above and below the product cards.
+
+### Responsive Design
+
+Pages use CSS `clamp()` for font sizes, flexible grid columns, and media queries for screens under 768px.

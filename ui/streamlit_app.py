@@ -1,170 +1,119 @@
-"""Streamlit interface for SmartBuy AI — with goal & utility visualization."""
+"""SmartBuy AI — Dashboard (home page) with language selector."""
 
 import sys
 import os
-import logging
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import streamlit as st
-from graph.shopping_workflow import run_pipeline
-
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+from ui.translations import (
+    t, init_session, lang_selector, SHARED_CSS, apply_rtl,
 )
 
-st.set_page_config(page_title="SmartBuy AI", page_icon="🛒", layout="wide")
-
-# --- Header ---
-st.title("🛒 SmartBuy AI")
-st.markdown(
-    "**Goal-Based & Utility-Based Agent** — compares live offers from online retailers, "
-    "evaluates them against your goals, and ranks them by multi-criteria utility scoring."
+st.set_page_config(
+    page_title="SmartBuy AI",
+    page_icon="🛒",
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-# --- Sidebar: search preferences ---
+lang = init_session()
+
+st.markdown(SHARED_CSS, unsafe_allow_html=True)
+st.markdown("""
+<style>
+.hero {
+    background: linear-gradient(135deg, #1a365d 0%, #2b6cb0 100%);
+    border-radius: 16px; padding: 2rem 1.5rem; margin-bottom: 1.5rem;
+    color: white; text-align: center;
+}
+.hero h1 { font-size: clamp(1.5rem, 4vw, 2.2rem); font-weight: 700; margin: 0; color: white; }
+.hero p  { font-size: clamp(0.85rem, 2vw, 1rem); opacity: 0.85; margin-top: 0.5rem; }
+</style>
+""", unsafe_allow_html=True)
+
+apply_rtl(lang)
+
+# ── Sidebar ─────────────────────────────────────────────────────────────────
+
 with st.sidebar:
-    st.header("Search settings")
-    penalty_info = st.expander("How scoring works")
-    with penalty_info:
+    st.markdown("### 🛒 SmartBuy AI")
+    st.caption("v1.0 MVP")
+    lang = lang_selector("lang_home")
+    st.markdown("---")
+    prefs = st.session_state.preferences
+    st.markdown(f"**{t('country', lang)} :** {prefs['country']}")
+    st.markdown(f"**{t('currency', lang)} :** {prefs['currency']}")
+    st.markdown("---")
+    st.caption("Powered by Goal-Based & Utility-Based Agents")
+
+# ── Hero ────────────────────────────────────────────────────────────────────
+
+st.markdown(f"""
+<div class="hero">
+    <h1>&#128722; SmartBuy AI</h1>
+    <p>{t('app_subtitle', lang)}</p>
+    <p style="font-size:0.82rem;opacity:0.7;margin-top:0.6rem;">{t('app_desc', lang)}</p>
+</div>
+""", unsafe_allow_html=True)
+
+# ── Feature cards ───────────────────────────────────────────────────────────
+
+cols = st.columns(3)
+cards = [
+    ("🤖", t("assistant_ai", lang), t("assistant_desc", lang)),
+    ("📊", t("comparison", lang), t("comparison_desc", lang)),
+    ("⚙️", t("preferences", lang), t("preferences_desc", lang)),
+]
+for col, (icon, title, desc) in zip(cols, cards):
+    with col:
         st.markdown(
-            "**Goal-Based Agent** checks if products meet your hard constraints "
-            "(budget, RAM, storage). Violations produce a penalty score.\n\n"
-            "**Utility-Based Agent** ranks eligible products on price, performance, "
-            "reviews, battery and warranty using weighted multi-criteria scoring."
-        )
-    st.divider()
-    st.caption("Powered by SerpApi Google Shopping + optional LLM")
-
-# --- Main search ---
-query = st.text_area(
-    "Describe what you're looking for:",
-    placeholder=(
-        "Ex: Je cherche un ordinateur portable neuf pour programmer, "
-        "avec au moins 16 Go de RAM, un SSD de 512 Go minimum, "
-        "une bonne autonomie et un budget maximal de 1 000 €. Livraison en Belgique."
-    ),
-    height=100,
-)
-
-if st.button("Search", type="primary") and query.strip():
-    with st.spinner("Analyzing your request and searching products..."):
-        result = run_pipeline(query)
-
-    # --- Notices ---
-    if result.get("search_notice"):
-        st.info(result["search_notice"])
-
-    if result.get("message") and result["message"] != result.get("search_notice"):
-        st.warning(result["message"])
-
-    recs = result.get("recommendations", [])
-
-    if recs:
-        st.success(
-            f"Found **{result['total_eligible']}** eligible products "
-            f"out of **{result['total_found']}** total."
+            f'<div class="stat-card">'
+            f'<div style="font-size:2rem;">{icon}</div>'
+            f'<div style="font-weight:600;margin:0.4rem 0;">{title}</div>'
+            f'<div style="font-size:0.82rem;color:#666;">{desc}</div></div>',
+            unsafe_allow_html=True,
         )
 
-        # --- Summary comparison table ---
-        st.subheader("Comparison overview")
-        table_data = []
-        for rec in recs:
-            table_data.append({
-                "Rank": f"#{rec['rank']}",
-                "Product": rec["name"][:60],
-                "Price (EUR)": f"{rec['total_price']:.2f}",
-                "Goal Score": f"{rec.get('goal_score', 100):.0f}/100",
-                "Utility Score": f"{rec['score']:.1f}/100",
-                "Positioning": rec.get("positioning") or "-",
-            })
-        st.dataframe(table_data, use_container_width=True, hide_index=True)
+st.markdown("")
 
-        # --- Radar/bar chart: utility breakdown comparison ---
-        st.subheader("Utility breakdown")
-        chart_data = {}
-        criteria = ["price", "performance", "reviews", "battery", "warranty"]
-        for rec in recs[:5]:
-            label = f"#{rec['rank']} {rec['name'][:30]}"
-            chart_data[label] = [rec["breakdown"][c] for c in criteria]
+# ── Recent searches ─────────────────────────────────────────────────────────
 
-        import pandas as pd
+history = st.session_state.search_history
+if history:
+    st.subheader(t("recent_searches", lang))
+    for i, h in enumerate(reversed(history[-5:])):
+        c1, c2 = st.columns([5, 1])
+        with c1:
+            st.markdown(f"**{h['query'][:80]}**")
+            st.caption(
+                f"{h.get('total_found', 0)} {t('results', lang)} · "
+                f"{h.get('total_eligible', 0)} {t('eligible', lang)} · "
+                f"{h.get('date', '')}"
+            )
+        with c2:
+            if st.button(t("review", lang), key=f"reopen_{i}"):
+                st.session_state.current_result = h.get("result")
+                st.session_state.current_query = h["query"]
+                st.session_state.page_num = 0
+else:
+    st.info(t("no_search_yet", lang))
 
-        df_chart = pd.DataFrame(chart_data, index=[c.capitalize() for c in criteria])
-        st.bar_chart(df_chart)
+# ── How it works ────────────────────────────────────────────────────────────
 
-        # --- Goal compliance overview ---
-        st.subheader("Goal compliance")
-        goal_data = []
-        for rec in recs:
-            gd = rec.get("goal_detail", {})
-            goal_data.append({
-                "Product": f"#{rec['rank']} {rec['name'][:45]}",
-                "Budget": "✅" if gd.get("meets_budget", True) else f"❌ (-{gd.get('budget_penalty', 0):.0f})",
-                "RAM": "✅" if gd.get("meets_ram", True) else f"❌ (-{gd.get('ram_penalty', 0):.0f})",
-                "Storage": "✅" if gd.get("meets_storage", True) else f"❌ (-{gd.get('storage_penalty', 0):.0f})",
-                "Goal Score": f"{rec.get('goal_score', 100):.0f}/100",
-            })
-        st.dataframe(goal_data, use_container_width=True, hide_index=True)
-
-        # --- Detailed product cards ---
-        st.subheader("Detailed results")
-        for rec in recs:
-            with st.container(border=True):
-                col1, col2, col3 = st.columns([3, 1, 1])
-                with col1:
-                    st.markdown(f"### #{rec['rank']} — {rec['name']}")
-                    seller = rec.get("seller_name") or rec.get("source")
-                    brand = rec.get("brand")
-                    st.caption(f"{brand + ' · ' if brand else ''}Seller: {seller}")
-                with col2:
-                    st.metric("Total price", f"{rec['total_price']:.2f} EUR")
-                with col3:
-                    st.metric("Score", f"{rec['score']:.1f} / 100")
-
-                # Goal + Utility side by side
-                gcol, ucol = st.columns(2)
-                with gcol:
-                    goal_score = rec.get("goal_score", 100)
-                    color = "🟢" if goal_score >= 80 else "🟡" if goal_score >= 50 else "🔴"
-                    st.markdown(f"**Goal Score:** {color} {goal_score:.0f}/100")
-                    gd = rec.get("goal_detail", {})
-                    if gd.get("total_penalty", 0) > 0:
-                        penalties = []
-                        if not gd.get("meets_budget", True):
-                            penalties.append(f"Budget: -{gd['budget_penalty']:.0f}")
-                        if not gd.get("meets_ram", True):
-                            penalties.append(f"RAM: -{gd['ram_penalty']:.0f}")
-                        if not gd.get("meets_storage", True):
-                            penalties.append(f"Storage: -{gd['storage_penalty']:.0f}")
-                        st.caption("Penalties: " + ", ".join(penalties))
-
-                with ucol:
-                    if rec.get("positioning"):
-                        st.info(rec["positioning"])
-
-                st.markdown(f"**Why:** {rec['why']}")
-
-                with st.expander("Score breakdown"):
-                    bd = rec["breakdown"]
-                    cols = st.columns(5)
-                    labels = ["Price", "Performance", "Reviews", "Battery", "Warranty"]
-                    values = [bd["price"], bd["performance"], bd["reviews"], bd["battery"], bd["warranty"]]
-                    for col, label, val in zip(cols, labels, values):
-                        col.metric(label, f"{val:.0f}")
-
-                if rec.get("missing_data"):
-                    st.warning(f"Missing data: {', '.join(rec['missing_data'])}")
-
-                if rec.get("url"):
-                    st.markdown(f"[View on seller's site]({rec['url']})")
-
-    # --- Rejected products ---
-    if result.get("rejected"):
-        with st.expander(f"Rejected products ({len(result['rejected'])})"):
-            for rej in result["rejected"]:
-                seller = rej.get("seller_name") or rej.get("source", "unknown")
-                st.markdown(f"**{rej['name']}** (Seller: {seller})")
-                for reason in rej["reasons"]:
-                    st.markdown(f"- {reason}")
+with st.expander(t("how_it_works", lang)):
+    step_header = {"fr": "Étape", "en": "Action", "ar": "خطوة", "de": "Schritt"}
+    rows = ""
+    for n, (u, r) in enumerate([
+        ("step_describe", "step_r_describe"),
+        ("step_confirm", "step_r_confirm"),
+        ("step_search", "step_r_search"),
+        ("step_compare", "step_r_compare"),
+        ("step_decide", "step_r_decide"),
+        ("step_buy", "step_r_buy"),
+    ], 1):
+        rows += f"| {n} | {t(u, lang)} | {t(r, lang)} |\n"
+    st.markdown(
+        f"| # | {step_header.get(lang, 'Step')} | SmartBuy AI |\n"
+        f"|---|---|---|\n{rows}"
+    )
