@@ -8,8 +8,11 @@ from streamlit.testing.v1 import AppTest
 
 from tests.fakes import fake_search
 from orchestration import shopping_workflow
+from orchestration.shopping_assistant import ConversationState, ShoppingAssistant
 from services import product_search
+from tools import llm_client
 from tools.memory_store import MemoryStore
+from tools.serpapi_google_shopping import GoogleShoppingSearch
 from ui.components import card_html, comparison_html, plain, safe_url
 from ui.explanations import explain
 from ui.search import apply_filters, sort_products
@@ -62,7 +65,8 @@ def test_conversation_in_each_language(lang):
     next(b for b in app.button if b.label == "1000 €").click().run()
     assert not app.exception
     assert any("product-img" in m.value for m in app.markdown)
-    assert any(c.value.startswith(t("agents_used", lang)) and t("search_agent", lang) in c.value for c in app.caption)
+    # The work of each agent stays readable after the answer.
+    assert any('class="work"' in m.value and t("search_agent", lang) in m.value for m in app.markdown)
 
     for label in ("sug_cheaper", "sug_reviews", "sug_compare"):
         next(b for b in app.button if b.label == t(label, lang)).click().run()
@@ -221,3 +225,77 @@ def test_favorites_show_when_the_price_was_recorded():
     app = open_page("views/4_Favoris.py")
     date = MemoryStore().favorites()[0]["added_at"]
     assert any(t("favorite_price_note", "fr", date=date) in m.value for m in app.markdown)
+
+
+def shown(app):
+    return " ".join(m.value for m in app.markdown)
+
+
+def press(app, label):
+    return next(b for b in app.button if b.label == label).click().run()
+
+
+def test_the_conversation_is_the_home_page(monkeypatch):
+    def no_key():
+        raise llm_client.LLMUnavailable("no_credentials")
+    monkeypatch.setattr(llm_client, "get_client", no_key)
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    app = AppTest.from_file(str(ROOT / "ui/streamlit_app.py"), default_timeout=20).run()
+    assert not app.exception and app.chat_input and t("agent_hello", "fr") in shown(app)
+    assert t("status_simple", "fr") in shown(app) and "site-footer" not in shown(app)
+
+
+@pytest.mark.parametrize("lang", LANGUAGES.values())
+def test_agent_asks_before_changing_a_criterion(lang):
+    MemoryStore().set_preferences({"lang": lang})
+    app = open_page("views/1_Assistant_AI.py")
+    app.chat_input[0].set_value("smartphone max 150 euros").run()
+    assert not app.exception and "180" in shown(app) and "product-img" not in shown(app)
+    press(app, t("answer_yes", lang))
+    assert not app.exception and "product-img" in shown(app)
+    assert t("relax_done_max_budget", lang, value="180") in shown(app)
+
+
+def test_failed_search_offers_a_retry(monkeypatch):
+    failed = GoogleShoppingSearch([], "error", "Network")
+    monkeypatch.setattr(product_search, "search_google_shopping", lambda terms, country: failed)
+    app = open_page("views/1_Assistant_AI.py")
+    app.chat_input[0].set_value("smartphone max 900 euros").run()
+    monkeypatch.setattr(product_search, "search_google_shopping", fake_search())
+    press(app, t("retry", "fr"))
+    assert not app.exception and "product-img" in shown(app)
+
+
+def test_unfinished_conversation_is_offered_to_the_next_session():
+    app = open_page("views/1_Assistant_AI.py")
+    app.chat_input[0].set_value("un smartphone").run()
+    later = open_page("views/1_Assistant_AI.py")
+    assert "un smartphone" in shown(later)
+    press(later, t("resume", "fr"))
+    assert t("ask_budget", "fr") in shown(later)
+    press(later, "600 €")
+    assert not later.exception and "product-img" in shown(later)
+    # Finished: nothing is offered any more, except seeing the results again.
+    last = open_page("views/1_Assistant_AI.py")
+    assert not any(b.label == t("resume", "fr") for b in last.button)
+    press(last, t("see_again", "fr"))
+    assert not last.exception and "product-img" in shown(last)
+
+
+def test_stopped_turn_can_be_resumed_or_given_up(monkeypatch):
+    class AppClosed(BaseException):
+        pass
+
+    def stop(event):
+        if event.agent == "filtering_agent":
+            raise AppClosed
+
+    for button, products in (("resume", True), ("give_up", False)):
+        state = ConversationState()
+        with pytest.raises(AppClosed):
+            ShoppingAssistant(MemoryStore(), stop).respond("smartphone max 900 euros", state)
+        app = open_page("views/1_Assistant_AI.py", chat_state=state, chat_log=[{"role": "user", "text": "smartphone"}])
+        assert t("was_stopped", "fr") in shown(app)
+        press(app, t(button, "fr"))
+        assert not app.exception and ("product-img" in shown(app)) is products
+        assert t("was_stopped", "fr") not in shown(app)

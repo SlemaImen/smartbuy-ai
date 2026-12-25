@@ -19,7 +19,8 @@ def _store(context: ShoppingContext, request: CustomerRequest) -> AgentReport:
     context.request = request
     limits = request.hard_constraints.model_dump(exclude_none=True)
     mandatory = {**limits, **({"brands": request.brands} if request.brands else {}),
-                 **({"excluded_brands": request.excluded_brands} if request.excluded_brands else {})}
+                 **({"excluded_brands": request.excluded_brands} if request.excluded_brands else {}),
+                 **({"stores": request.stores} if request.stores else {})}
     return AgentReport(
         agent=NAME, summary=f"{request.category}, {len(mandatory)} mandatory criteria",
         data={"category": request.category, "mandatory": mandatory,

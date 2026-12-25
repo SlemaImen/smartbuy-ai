@@ -22,6 +22,35 @@ class AgentReport(BaseModel):
     data: dict[str, Any] = Field(default_factory=dict)
 
 
+class AgentEvent(BaseModel):
+    """Sent live to the interface when an agent starts and when it has finished."""
+
+    agent: AgentName | Literal["orchestrator"]
+    state: Literal["start", "done"]
+    # Shop or brand, when several searches run at the same time.
+    label: str | None = None
+    report: AgentReport | None = None
+
+
+class Remark(BaseModel):
+    """Something the workflow must tell the person. `key` is a translation key."""
+
+    key: str
+    values: dict[str, Any] = Field(default_factory=dict)
+
+
+class Pause(BaseModel):
+    """Why the workflow is waiting for the person.
+
+    question: information is missing. validation: a change needs their agreement.
+    failed: every search failed, and can be tried again.
+    """
+
+    kind: Literal["question", "validation", "failed"]
+    text: str
+    options: list[str] = Field(default_factory=list)
+
+
 class OrchestrationPlan(BaseModel):
     """The orchestrator's decision for one message."""
 
@@ -88,10 +117,11 @@ class ShoppingResponse(BaseModel):
 
     text: str = ""
     options: list[str] = Field(default_factory=list)
-    awaiting_answer: bool = False
+    pause: Pause | None = None
     result: dict[str, Any] | None = None
     comparison: list[dict[str, Any]] = Field(default_factory=list)
     details_for: dict[str, Any] | None = None
     agents: list[AgentName] = Field(default_factory=list)
     error_code: str | None = None
     offline_reason: str | None = None
+    reports: list[AgentReport] = Field(default_factory=list)

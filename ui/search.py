@@ -4,7 +4,7 @@ from typing import Any, Callable
 
 import streamlit as st
 
-from orchestration.shopping_assistant import ConversationState, Reply
+from orchestration.shopping_assistant import ConversationState, Reply, ShoppingAssistant
 from config.brands import BRANDS
 from config.settings import SUPPORTED_COUNTRIES
 from orchestration.shopping_workflow import run_pipeline, understand_request
@@ -56,17 +56,26 @@ def run_search(query: str, filters: dict[str, Any], on_step: Callable[[str], Non
     return result
 
 
-def continue_in_chat(result: dict[str, Any]) -> None:
+def load_past_search(result: dict[str, Any], lang: str) -> None:
+    st.session_state.current_result = result
+    continue_in_chat(result, lang)
+
+
+def continue_in_chat(result: dict[str, Any], lang: str) -> None:
     """Hand the results to the assistant, keeping the conversation they may come from."""
     state = st.session_state.get("chat_state")
     if state is not None and state.result is result:
         return
+    if state is not None:
+        ShoppingAssistant(st.session_state.store).drop(state)
     state = ConversationState()
     state.load_result(result)
     st.session_state.chat_state = state
     st.session_state.chat_log = [
         {"role": "user", "text": result["request"]["raw_query"]},
-        {"role": "assistant", "reply": Reply(products=result["recommendations"], result=result)},
+        {"role": "assistant", "reply": Reply(
+            text=t("chat_continue", lang, n=len(result["recommendations"])), products=result["recommendations"], result=result,
+        )},
     ]
 
 
@@ -149,7 +158,10 @@ def search_form(lang: str) -> tuple[str, dict[str, Any], bool]:
 
 def understood_criteria(result: dict[str, Any], lang: str) -> list[str]:
     """Short labels for the criteria that shaped a result."""
-    request = CustomerRequest(**result["request"])
+    return request_labels(CustomerRequest(**result["request"]), lang)
+
+
+def request_labels(request: CustomerRequest, lang: str) -> list[str]:
     limits = request.hard_constraints
     labels = []
     if limits.max_budget:
@@ -162,4 +174,5 @@ def understood_criteria(result: dict[str, Any], lang: str) -> list[str]:
         labels.append(f"{t('storage', lang)} ≥ {size_label(limits.min_storage_gb, lang)}")
     if limits.delivery_country:
         labels.append(limits.delivery_country)
-    return labels + request.brands
+    excluded = [f"{t('without', lang)} {brand}" for brand in request.excluded_brands]
+    return [*labels, *request.brands, *excluded, *request.stores]

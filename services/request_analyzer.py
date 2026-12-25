@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from config.brands import find_brands
+from config.stores import find_stores, remove_stores
 from models.customer_request import CustomerRequest, HardConstraints, Priority
 
 _CURRENCY = r"(?:€|euros?\b|eur\b|e\b|يورو)"
@@ -68,7 +69,7 @@ _FILLER = (
 class ExtractedRequest(BaseModel):
     """Complete purchase criteria. Null or an empty list means not stated."""
 
-    search_terms: str = Field(description="2 to 8 words for the shopping search (product, brand, model, key specs), in the language of the delivery country, without budget")
+    search_terms: str = Field(description="2 to 8 words for the shopping search (product, brand, model, key specs), in the language of the delivery country, without budget or shop")
     category: str = Field(description="Short English noun such as laptop, smartphone, headphones, tv")
     max_budget: float | None = Field(description="Maximum total price in EUR")
     min_ram_gb: int | None = Field(description="Minimum RAM in GB")
@@ -79,6 +80,7 @@ class ExtractedRequest(BaseModel):
     use_case: str | None = Field(description="Intended use, e.g. programming")
     brands: list[str] = Field(description="Accepted brands; empty means any")
     excluded_brands: list[str] = Field(description="Brands the person refuses")
+    stores: list[str] = Field(description="Shops the person wants to buy from, e.g. Fnac; empty means any")
     priorities: list[Priority] = Field(description="Only criteria the person stressed: cheap = price, gaming = performance")
 
     def to_request(self, raw_query: str) -> CustomerRequest:
@@ -133,6 +135,7 @@ class RequestAnalyzer:
             priorities=[k for k, p in _PRIORITIES.items() if _search_word(p, text)],
             brands=brands,
             excluded_brands=excluded,
+            stores=find_stores(text),
             use_case=_first_match(_USE_CASES, text),
         )
 
@@ -166,6 +169,7 @@ class RequestAnalyzer:
     def _search_terms(
         self, text: str, category: str, brands: list[str], excluded: list[str]
     ) -> str:
+        text = remove_stores(text)
         if re.search(r"[\u0600-\u06ff]", text):
             latin = re.findall(r"[a-z][a-z0-9+-]*", text)
             product = [category] if category != "other" else []

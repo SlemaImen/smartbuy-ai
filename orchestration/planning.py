@@ -8,7 +8,7 @@ from config.settings import SUPPORTED_COUNTRIES
 from config.translations import t
 from models.agent_contracts import AgentName, OrchestrationPlan
 from models.shopping_context import ShoppingContext
-from services.follow_up import CHEAPER, COMPARE, DETAILS, FAVORITE, SMALL_TALK, find_ranks, next_request
+from services.follow_up import CHEAPER, COMPARE, DETAILS, FAVORITE, SMALL_TALK, THANKS, find_ranks, next_request
 
 SEARCH_CHAIN: list[AgentName] = [
     "preference_agent", "search_agent", "filtering_agent", "evaluation_agent", "recommendation_agent",
@@ -47,7 +47,7 @@ def keyword_plan(context: ShoppingContext) -> OrchestrationPlan:
     result = context.previous_result
 
     if SMALL_TALK.fullmatch(text):
-        return OrchestrationPlan(agents=[], answer=t("chat_welcome", context.lang))
+        return OrchestrationPlan(agents=[], answer=t("chat_thanks" if THANKS.search(text) else "chat_welcome", context.lang))
     if result and len(ranks) == 1 and FAVORITE.search(text):
         if all(p["rank"] != ranks[0] for p in result["recommendations"]):
             return OrchestrationPlan(agents=[], answer=t("chat_bad_rank", context.lang))

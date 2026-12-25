@@ -1,4 +1,4 @@
-"""Home page: search, filters and ranked recommendations."""
+"""Search page: search, filters and ranked recommendations."""
 
 import os
 import sys
@@ -65,7 +65,7 @@ def results(result: dict) -> None:
             st.session_state.shown = shown + PAGE_SIZE
             st.rerun()
         if st.button(t("refine_in_chat", lang), icon=":material/auto_awesome:", key="refine"):
-            continue_in_chat(result)
+            continue_in_chat(result, lang)
             go_to("assistant")
     if result["rejected"]:
         with st.expander(f"{t('rejected_products', lang)} ({len(result['rejected'])})"):

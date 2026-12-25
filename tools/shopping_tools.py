@@ -8,7 +8,9 @@ from typing import Any
 
 from smolagents import Tool, tool
 
+from config.stores import sold_by
 from models.agent_contracts import AgentReport
+from models.product import FilterResult
 from models.shopping_context import ShoppingContext, UnknownProduct
 from services.product_comparison import MAX_COMPARED, compare, highlights
 from services.product_evaluation import evaluate
@@ -44,11 +46,31 @@ def search_tool(context: ShoppingContext) -> Tool:
     return search_offers
 
 
+def _apply_stores(context: ShoppingContext) -> None:
+    """The rule engine knows nothing about shops: exclude the other sellers here."""
+    stores = context.effective_request.stores
+    if not stores:
+        return
+    accepted: list[FilterResult] = []
+    for item in [*context.accepted, *context.rejected]:
+        if not sold_by(item.product.seller_name, stores):
+            item.rejection_reasons.append(
+                f"Seller mismatch: {item.product.seller_name or '?'} != {', '.join(stores)}"
+            )
+            if item.eligible:
+                context.rejected.append(item)
+            item.eligible = False
+        elif item.eligible:
+            accepted.append(item)
+    context.accepted = accepted
+
+
 def filtering_tool(context: ShoppingContext) -> Tool:
     @tool
     def filter_offers() -> str:
         """Remove the offers that break a mandatory criterion and record why."""
         context.accepted, context.rejected = RuleBasedAgent().filter_all(context.found, context.effective_request)
+        _apply_stores(context)
         reasons: dict[str, int] = {}
         for item in context.rejected:
             for reason in item.rejection_reasons:
@@ -137,6 +159,8 @@ def build_result(context: ShoppingContext) -> None:
             context.search_notice
             or "No products match your requirements. Consider adjusting your budget or constraints."
         )
+    if context.remarks:
+        result["remarks"] = [remark.model_dump() for remark in context.remarks]
     context.result = result
 
 

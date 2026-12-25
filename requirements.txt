@@ -7,3 +7,5 @@ pandas>=2.0
 plotly>=5.18
 anthropic>=2.25,<3
 smolagents[openai]>=1.26,<2
+langgraph>=1.3,<2
+langgraph-checkpoint-sqlite>=3.2,<4

@@ -1,27 +1,34 @@
-"""Conversational shopping assistant."""
+"""Home page: the conversation with the shopping agent."""
 
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
-import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
-from orchestration.shopping_assistant import ConversationState, ShoppingAssistant
+from config.translations import EXAMPLES, t
+from orchestration.shopping_assistant import ConversationState, Reply, ShoppingAssistant
+from ui.agent_view import LiveWork, ai_available, identity, understood, work_html
 from ui.components import comparison_view, details_view, plain, product_grid, rejected_list
 from ui.explanations import CRITERIA
-from ui.layout import init_session, page_title
-from config.translations import EXAMPLES, STEP_LABELS, t
+from ui.layout import init_session
+from ui.search import load_past_search, understood_criteria
 
 CARDS_SHOWN = 3
 AVATARS = {"user": ":material/person:", "assistant": ":material/auto_awesome:"}
+WORD_DELAY = 0.018
 
 lang = init_session()
+store = st.session_state.store
 
+
+# ── Actions ─────────────────────────────────────────────────────────────
 
 def reset_chat() -> None:
+    if "chat_state" in st.session_state:
+        ShoppingAssistant(store).drop(st.session_state.chat_state)
     st.session_state.chat_state = ConversationState()
     st.session_state.chat_log = []
 
@@ -30,28 +37,74 @@ def ask(text: str) -> None:
     st.session_state.pending_prompt = text
 
 
+def continue_turn() -> None:
+    st.session_state.pending_resume = True
+
+
+def give_up() -> None:
+    ShoppingAssistant(store).drop(st.session_state.chat_state)
+    if st.session_state.chat_log[-1]["role"] == "user":
+        st.session_state.chat_log.append({"role": "assistant", "reply": Reply(text=t("gave_up", lang))})
+
+
+def reopen_saved() -> None:
+    """Take up the conversation an earlier session left unfinished."""
+    saved = st.session_state.pop("saved_turn")
+    state = st.session_state.chat_state
+    ShoppingAssistant(store).restore(saved, state)
+    log = [
+        {"role": "user", "text": m["text"]} if m["role"] == "user"
+        else {"role": "assistant", "reply": Reply(text=m["text"])}
+        for m in saved.context.history
+    ]
+    log.append({"role": "user", "text": saved.context.query})
+    if saved.pause:
+        log.append({"role": "assistant", "reply": Reply(
+            text=saved.pause.text, options=saved.pause.options, pause=saved.pause, reports=saved.context.reports,
+        )})
+    if saved.pause is None or saved.pause.kind == "failed":
+        continue_turn()
+    st.session_state.chat_log = log
+
+
+def forget_saved() -> None:
+    ShoppingAssistant(store).orchestrator.forget(st.session_state.pop("saved_turn").thread)
+
+
+# ── Messages ────────────────────────────────────────────────────────────
+
+def message(role: str, key: str):
+    """A chat bubble; its key lets the stylesheet tell the person from the agent."""
+    return st.container(key=f"msg-{role}-{key}").chat_message(role, avatar=AVATARS[role])
+
+
+def chips(labels: list[str], key: str, primary: bool = False) -> None:
+    with st.container(horizontal=True, gap="small", key=f"chips-{key}"):
+        for i, label in enumerate(labels):
+            st.button(
+                label, key=f"{key}_{i}", on_click=ask, args=(label,),
+                type="primary" if primary and i == 0 else "secondary",
+            )
+
+
 def suggestions(result: dict) -> list[str]:
     products = result["recommendations"]
     if not products:
         return []
-    chips = [t("sug_cheaper", lang), t("sug_reviews", lang)]
+    labels = [t("sug_cheaper", lang), t("sug_reviews", lang)]
     if any(p["specs"].get("ram_gb") for p in products):
-        chips.append(t("sug_ram", lang))
+        labels.append(t("sug_ram", lang))
     if len(products) >= 2:
-        chips.append(t("sug_compare", lang))
-    return chips
+        labels.append(t("sug_compare", lang))
+    return labels
 
 
-def chips(labels: list[str], key: str) -> None:
-    with st.container(horizontal=True, gap="small", key=f"chips-{key}"):
-        for i, label in enumerate(labels):
-            st.button(label, key=f"{key}_{i}", on_click=ask, args=(label,))
+def analysis(result: dict) -> None:
+    # Slow to import: the first page must not wait for them.
+    import pandas as pd
+    import plotly.graph_objects as go
 
-
-def analysis(result: dict, agents: list[str]) -> None:
     products = result["recommendations"]
-    if agents:
-        st.caption(f"{t('agents_used', lang)} : " + " → ".join(t(name, lang) for name in agents))
     table_tab, charts_tab, rejected_tab = st.tabs(
         [t("tab_table", lang), t("tab_charts", lang), f"{t('tab_rejected', lang)} ({len(result['rejected'])})"]
     )
@@ -101,12 +154,19 @@ def analysis(result: dict, agents: list[str]) -> None:
         rejected_list(result, lang)
 
 
+def spoken(text: str) -> str:
+    return text.replace("$", "\\$")
+
+
 def render_reply(entry: dict, index: int, is_last: bool) -> None:
-    reply = entry["reply"]
-    if reply.offline_reason:
+    reply: Reply = entry["reply"]
+    # The page header already says when no model is configured; only a failure is news.
+    if reply.offline_reason and reply.offline_reason != "no_credentials":
         st.caption(f":material/info: {t('offline_' + reply.offline_reason, lang)}")
     if reply.text:
-        st.markdown(reply.text)
+        st.markdown(spoken(reply.text))
+    if reply.products and reply.result:
+        understood(understood_criteria(reply.result, lang), lang)
     if reply.comparison:
         comparison_view(reply.comparison, lang)
     elif reply.products:
@@ -118,10 +178,12 @@ def render_reply(entry: dict, index: int, is_last: bool) -> None:
             st.rerun()
     if reply.details_for:
         details_view(reply.details_for, lang)
-    if not is_last:
-        return
-    if reply.options:
-        chips(reply.options, f"opt_{index}")
+    if is_last and reply.options:
+        chips(reply.options, f"opt_{index}", primary=reply.pause is not None and reply.pause.kind != "question")
+    if reply.reports:
+        with st.expander(t("how_i_worked", lang), icon=":material/account_tree:"):
+            st.markdown(work_html(reply.reports, lang), unsafe_allow_html=True)
+    if not is_last or reply.options:
         return
     if reply.result and not reply.products and reply.result["rejected"]:
         with st.expander(t("rejected_products", lang)):
@@ -130,49 +192,104 @@ def render_reply(entry: dict, index: int, is_last: bool) -> None:
     if result and result["recommendations"]:
         if reply.products:
             with st.expander(t("analysis", lang), icon=":material/monitoring:"):
-                analysis(result, reply.agents)
+                analysis(result)
+        st.markdown(t("what_next", lang))
         chips(suggestions(result), f"sug_{index}")
 
 
+def greeting() -> None:
+    """First message: the agent introduces itself and shows what it remembers."""
+    saved = st.session_state.get("saved_turn")
+    with message("assistant", "hello"):
+        st.markdown(t("agent_hello", lang))
+        if log or busy:
+            return  # the conversation has started: only the introduction stays
+        if not ai_available():
+            st.caption(f":material/info: {t('offline_no_credentials', lang)}")
+        if saved:
+            st.markdown(t("saved_turn", lang, query=plain(saved.context.query[:90])))
+            with st.container(horizontal=True, gap="small", key="chips-saved"):
+                st.button(t("resume", lang), type="primary", key="saved_resume", on_click=reopen_saved)
+                st.button(t("start_over", lang), key="saved_forget", on_click=forget_saved)
+            return
+        past = store.history(1)
+        if past:
+            st.markdown(t("last_time", lang, query=plain(past[0]["query"][:90])))
+            with st.container(key="chips-past"):
+                st.button(
+                    t("see_again", lang), key="see_again", icon=":material/history:",
+                    on_click=load_past_search, args=(past[0]["result"], lang),
+                )
+        notes = store.preferences().get("notes")
+        if notes:
+            st.markdown(t("i_remember", lang, note=plain(notes[-1])))
+        st.markdown(t("try_example", lang))
+        chips(EXAMPLES[lang], "example")
+
+
+def typed_out(text: str):
+    for word in spoken(text).split(" "):
+        yield word + " "
+        time.sleep(WORD_DELAY)
+
+
+def answer(prompt: str | None) -> None:
+    """Let the agents work in plain sight, then write the reply."""
+    with message("assistant", "live"):
+        live = LiveWork(lang)
+        assistant = ShoppingAssistant(store, live.on_event)
+        reply = assistant.respond(prompt, state, lang) if prompt else assistant.resume(state, lang)
+        reply = reply or Reply(text=t("resume_gone", lang))
+        live.clear()
+        st.write_stream(typed_out(reply.text))
+    if reply.products:
+        st.session_state.current_result = reply.result
+    log.append({"role": "assistant", "reply": reply})
+    # The status in the header follows what really happened.
+    st.session_state.pop("ai_available", None)
+    if reply.offline_reason:
+        st.session_state.ai_available = False
+    st.rerun()
+
+
+# ── Page ────────────────────────────────────────────────────────────────
+
 if "chat_state" not in st.session_state:
     reset_chat()
+    st.session_state.saved_turn = ShoppingAssistant(store).unfinished()
 state: ConversationState = st.session_state.chat_state
 log: list[dict] = st.session_state.chat_log
 # Details opened from a card and those fetched by the assistant share one cache.
 state.details = st.session_state.setdefault("details_cache", {})
 
-heading, action = st.columns([4, 1], vertical_alignment="center")
-with heading:
-    page_title(t("assistant_title", lang), t("assistant_subtitle", lang))
-action.button(t("new_chat", lang), icon=":material/add:", on_click=reset_chat, width="stretch")
+with st.container(key="chat-head", horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
+    identity(lang)
+    if log:
+        st.button(t("new_chat", lang), icon=":material/add:", on_click=reset_chat, key="new_chat")
 
-if not log and not st.session_state.get("pending_prompt"):
-    with st.chat_message("assistant", avatar=AVATARS["assistant"]):
-        st.markdown(t("chat_welcome", lang))
-        chips(EXAMPLES[lang], "example")
+busy = bool(st.session_state.get("pending_prompt") or st.session_state.get("pending_resume"))
+greeting()
 
 for i, entry in enumerate(log):
-    with st.chat_message(entry["role"], avatar=AVATARS[entry["role"]]):
+    with message(entry["role"], str(i)):
         if entry["role"] == "user":
             st.markdown(plain(entry["text"]))
         else:
-            is_last = i == len(log) - 1 and not st.session_state.get("pending_prompt")
-            render_reply(entry, i, is_last)
+            render_reply(entry, i, is_last=i == len(log) - 1 and not busy)
 
-typed = st.chat_input(t("chat_input", lang))
-prompt = typed or st.session_state.pop("pending_prompt", None)
+prompt = st.chat_input(t("chat_input", lang)) or st.session_state.pop("pending_prompt", None)
+resuming = st.session_state.pop("pending_resume", False)
 if prompt:
     log.append({"role": "user", "text": prompt})
-    with st.chat_message("user", avatar=AVATARS["user"]):
+    with message("user", "new"):
         st.markdown(plain(prompt))
-    with st.chat_message("assistant", avatar=AVATARS["assistant"]):
-        with st.status(t("step_thinking", lang)) as status:
-            assistant = ShoppingAssistant(
-                st.session_state.store,
-                on_step=lambda step: status.update(label=t(STEP_LABELS[step], lang)),
-            )
-            reply = assistant.respond(prompt, state, lang)
-    if reply.products:
-        st.session_state.current_result = reply.result
-    log.append({"role": "assistant", "reply": reply})
-    st.rerun()
+    answer(prompt)
+elif resuming:
+    answer(None)
+elif state.interrupted and log:
+    # The page was left, or something else was clicked, while the agents were working.
+    with message("assistant", "stopped"):
+        st.markdown(t("was_stopped", lang))
+        with st.container(horizontal=True, gap="small", key="chips-stopped"):
+            st.button(t("resume", lang), type="primary", key="resume_turn", on_click=continue_turn)
+            st.button(t("give_up", lang), key="give_up", on_click=give_up)

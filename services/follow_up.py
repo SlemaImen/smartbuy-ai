@@ -11,10 +11,17 @@ CHEAPER = re.compile(r"moins cher|cheaper|günstiger|billiger|أرخص")
 COMPARE = re.compile(r"compar|vergleich|قارن")
 DETAILS = re.compile(r"détail|detail|avis|review|bewertung|تفاصيل|تقييم")
 FAVORITE = re.compile(r"favori|\bgarde|\bsave\b|\bkeep\b|speicher|\bmerk|احفظ|المفضلة")
+THANKS = re.compile(r"merci|thank|danke|شكرا|parfait|super|great")
 SMALL_TALK = re.compile(
     r"\W*(?:merci(?: beaucoup)?|bonjour|salut|ok(?:ay)?|parfait|super|thanks?(?: you)?|hello|hi|great|"
     r"danke(?: schön)?|hallo|شكرا|شكراً|مرحبا|مرحباً)\W*"
 )
+_POLITE = r"(?:[\s,]+(?:merci|s'il vous plaît|stp|please|thanks|bitte|danke|شكرا))?"
+YES = re.compile(
+    rf"\W*(?:oui|ok(?:ay)?|d'accord|vas[- ]y|allez[- ]y|yes|sure|go(?: ahead)?|ja|gerne|einverstanden|نعم|موافق){_POLITE}\W*"
+)
+NO = re.compile(rf"\W*(?:non|no|nope|nein|lieber nicht|laisse(?:z)?|لا){_POLITE}\W*")
+RETRY = re.compile(r"\W*(?:réessa\w+|reprend\w*|retry|try again|resume|erneut(?: versuchen)?|nochmal|أعد المحاولة)\W*")
 _RANK = re.compile(r"(?<![\w.,])#?(\d{1,2})(?![\w.,]*\d)(?!\s*(?:go|gb|to|tb|€|eur))")
 
 
@@ -70,9 +77,11 @@ def next_request(
         return parsed
     changes = parsed.hard_constraints.model_dump(exclude_none=True)
     brands = find_brands(text)
-    if not changes and not brands:
+    if not changes and not brands and not parsed.stores:
         return parsed
     refined = refine(current, changes)
+    if parsed.stores:
+        refined.stores = parsed.stores
     if parsed.brands:
         old = {b.lower() for b in current.brands}
         words = [w for w in (current.search_terms or current.raw_query).split() if w.lower() not in old]

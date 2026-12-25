@@ -55,7 +55,7 @@ def test_preference_agent_separates_mandatory_and_optional():
 def test_preference_agent_validates_the_model_answer(monkeypatch):
     good = dict.fromkeys(ExtractedRequest.model_fields) | {
         "search_terms": "samsung phone", "category": "smartphone", "brands": ["Samsung"],
-        "excluded_brands": [], "priorities": [], "max_budget": 400,
+        "excluded_brands": [], "stores": [], "priorities": [], "max_budget": 400,
     }
     model = FakeModel([{**good, "condition": "broken"}, good])
     monkeypatch.setattr("agents.base.get_model", lambda effort: model)

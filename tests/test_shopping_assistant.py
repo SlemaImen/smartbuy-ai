@@ -36,7 +36,7 @@ def criteria(**values):
     return answer(**{
         "search_terms": "smartphone", "category": "smartphone", "max_budget": 700, "min_ram_gb": None,
         "min_storage_gb": None, "storage_type": None, "condition": None, "delivery_country": None,
-        "use_case": None, "brands": [], "excluded_brands": [], "priorities": [], **values,
+        "use_case": None, "brands": [], "excluded_brands": [], "stores": [], "priorities": [], **values,
     })
 
 

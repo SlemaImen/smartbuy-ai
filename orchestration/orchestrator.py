@@ -1,209 +1,138 @@
-"""Orchestrator Agent: plans the work, delegates to the specialized agents, checks and assembles.
-
-It is a SmolAgents `ToolCallingAgent` whose `managed_agents` are the specialists. The plan comes
-from one model call (or from keywords); its execution is then driven by a PolicyModel, so each
-delegation is a regular SmolAgents call without costing another model call.
-"""
+"""Runs the workflow graph: starts a turn, waits for the person, resumes, and builds the response."""
 
 import logging
-import time
-from typing import Any
+import uuid
+from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import Any, Callable, Iterator
 
-from smolagents import AgentError, LogLevel, Tool, ToolCallingAgent, tool
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.types import Command
 
-from agents import (
-    create_comparison_agent, create_evaluation_agent, create_filtering_agent, create_preference_agent,
-    create_recommendation_agent, create_research_agent, create_search_agent,
-)
-from agents.base import PolicyModel
 from agents.recommendation_agent import write_template
 from config.translations import t
-from models.agent_contracts import AgentName, AgentReport, OrchestrationPlan, ShoppingResponse
+from models.agent_contracts import AgentEvent, OrchestrationPlan, Pause, ShoppingResponse
 from models.shopping_context import ShoppingContext
-from orchestration.planning import LLMPlanner, keyword_plan
-from services.request_preferences import apply_preferences
+from orchestration.graph import WorkflowState, build_graph, new_state
 from tools.memory_store import MemoryStore
 
 logger = logging.getLogger(__name__)
 
-MAX_STEPS = 12
-MAX_NOTES = 10
-STEPS = {
-    "preference_agent": "analyze", "search_agent": "search", "filtering_agent": "filter",
-    "evaluation_agent": "scoring", "comparison_agent": "compare", "research_agent": "details",
-    "recommendation_agent": "recommend",
-}
-TASKS = {
-    "preference_agent": "Extract the purchase criteria from the message.",
-    "search_agent": "Search live offers for the structured request.",
-    "filtering_agent": "Remove the offers that break a mandatory criterion.",
-    "evaluation_agent": "Score and rank the eligible offers.",
-    "comparison_agent": "Compare the requested products.",
-    "research_agent": "Fetch the details of the requested product.",
-    "recommendation_agent": "Present and explain the recommendations.",
-}
+
+@dataclass
+class Unfinished:
+    """A turn saved before its end. `pause` is None when the app stopped while it was working."""
+
+    thread: str
+    context: ShoppingContext
+    pause: Pause | None = None
 
 
-def _memory_tools(store: MemoryStore, context: ShoppingContext) -> list[Tool]:
-    @tool
-    def save_favorite(rank: int) -> str:
-        """Save one product of the current results to the favorites.
+class Orchestrator:
+    """With a store, progress is saved after each step and the workflow may wait for an answer."""
 
-        Args:
-            rank: Rank of the product.
-        """
-        store.add_favorite(context.product(rank))
-        return "Saved."
+    def __init__(self, store: MemoryStore | None = None, on_event: Callable[[AgentEvent], None] | None = None):
+        self.store = store
+        self.on_event = on_event or (lambda event: None)
 
-    @tool
-    def remember_preference(preferences: dict) -> str:
-        """Remember a delivery country or a short note for future conversations.
+    def start(
+        self, context: ShoppingContext, plan: OrchestrationPlan | None = None, thread: str | None = None
+    ) -> tuple[ShoppingResponse, ShoppingContext]:
+        """Run one turn. Never raises for an agent failure."""
+        return self._run(new_state(context, plan), thread or uuid.uuid4().hex, context)
 
-        Args:
-            preferences: Values to store, with the keys 'country' and 'note'.
-        """
-        updates: dict[str, Any] = {}
-        if preferences.get("country"):
-            updates["country"] = preferences["country"]
-        if preferences.get("note"):
-            notes = store.preferences().get("notes", [])
-            updates["notes"] = [*notes, preferences["note"][:200]][-MAX_NOTES:]
-        store.set_preferences(updates)
-        context.preferences = store.preferences()
-        return "Remembered."
-
-    return [save_favorite, remember_preference]
-
-
-class OrchestratorAgent(ToolCallingAgent):
-    """Central decision-maker. Use `handle()`; a given plan skips the planning step."""
-
-    def __init__(
-        self, context: ShoppingContext, plan: OrchestrationPlan | None = None, store: MemoryStore | None = None
-    ):
-        self.context = context
-        self.plan = plan
-        self.error_code: str | None = None
-        self._pending: list[tuple[str, dict[str, Any]]] | None = None
-        self._called: AgentName | None = None
-        self._started = 0.0
-        self.agents_run: list[AgentName] = []
-        super().__init__(
-            tools=_memory_tools(store, context) if store else [],
-            managed_agents=[
-                create_preference_agent(context), create_search_agent(context),
-                create_filtering_agent(context), create_evaluation_agent(context),
-                create_comparison_agent(context), create_research_agent(context),
-                create_recommendation_agent(context),
-            ],
-            model=PolicyModel(self._next_action),
-            max_steps=MAX_STEPS, verbosity_level=LogLevel.OFF,
+    def resume(
+        self, unfinished: Unfinished, answer: dict[str, Any] | None = None
+    ) -> tuple[ShoppingResponse, ShoppingContext]:
+        """Continue a saved turn from where it stopped: with an answer if it was waiting for one."""
+        return self._run(
+            Command(resume=answer) if unfinished.pause else None, unfinished.thread, unfinished.context
         )
 
-    def handle(self) -> ShoppingResponse:
-        """Run the workflow and return a structured response. Never raises for an agent failure."""
-        try:
-            self.run(self.context.query)
-        except AgentError as exc:
-            logger.exception("Orchestration failed: %s", type(exc).__name__)
-            self.error_code = "agent_error"
-        return self._response()
+    # ── Saved progress ──────────────────────────────────────────────────
 
-    # ── Delegation ──────────────────────────────────────────────────────
-
-    def _next_action(self) -> tuple[str, dict[str, Any]]:
-        if self._pending is None:
-            self._pending = self._actions(self._make_plan())
-        elif self._called:
-            self._check_report(self._called)
-        self._called = None
-
-        while self._pending:
-            name, arguments = self._pending.pop(0)
-            if name not in self.managed_agents:
-                return name, arguments
-            if self._is_useless(name):
-                logger.info("%s skipped: nothing to work on", name)
-                continue
-            if name == "search_agent":
-                self.context.effective_request = apply_preferences(self.context.request, self.context.preferences)
-            self._called = name
-            self._started = time.perf_counter()
-            self.agents_run.append(name)
-            self.context.on_step(STEPS[name])
-            return name, arguments
-        return "final_answer", {"answer": "done"}
-
-    def _make_plan(self) -> OrchestrationPlan:
-        context = self.context
-        if self.plan is None:
-            context.on_step("thinking")
-            self.plan = LLMPlanner(context).plan()
-            if self.plan is None and context.llm_failure == "refusal":
-                context.llm_failure = None
-                self.plan = OrchestrationPlan(agents=[], answer=t("chat_refusal", context.lang))
-            if self.plan is None:
-                self.plan = keyword_plan(context)
-        context.ranks = self.plan.ranks
-        logger.info("Plan: %s", ", ".join(self.plan.agents) or ("question" if self.plan.question else "direct answer"))
-        return self.plan
-
-    def _actions(self, plan: OrchestrationPlan) -> list[tuple[str, dict[str, Any]]]:
-        actions: list[tuple[str, dict[str, Any]]] = []
-        remembered = {k: v for k, v in (("country", plan.delivery_country), ("note", plan.note)) if v}
-        if remembered and "remember_preference" in self.tools:
-            actions.append(("remember_preference", {"preferences": remembered}))
-        delegations = [(name, {"task": TASKS[name]}) for name in plan.agents]
-        if plan.favorite_rank and "save_favorite" in self.tools:
-            favorite = ("save_favorite", {"rank": plan.favorite_rank})
-            # The rank designates a product on screen, or else one the search is about to find.
-            on_screen = any(p["rank"] == plan.favorite_rank for p in self.context.products)
-            return [*actions, favorite, *delegations] if on_screen else [*actions, *delegations, favorite]
-        return [*actions, *delegations]
-
-    def _is_useless(self, name: str) -> bool:
-        context = self.context
-        searching = "search_agent" in self.agents_run
-        return searching and (
-            (name == "filtering_agent" and not context.found)
-            or (name == "evaluation_agent" and not context.accepted)
-            or (name == "comparison_agent" and len(context.ranked) < 2)
-        )
-
-    def _check_report(self, name: AgentName) -> None:
-        """Validate what an agent returned; stop delegating when the next agents could not work."""
-        report = self.context.last_report(name)
-        if report is None:
-            report = AgentReport(agent=name, status="error", error_code="agent_error", summary="No report")
-        logger.info(
-            "%s: status=%s fallback=%s duration=%.2fs", name, report.status, report.used_fallback,
-            time.perf_counter() - self._started,
-        )
-        if report.status != "error":
+    @contextmanager
+    def _checkpoints(self) -> Iterator[SqliteSaver | None]:
+        if self.store is None:
+            yield None
             return
-        if name == "comparison_agent" and self.context.ranked:
-            return  # A failed comparison does not invalidate the ranking.
-        self.error_code = report.error_code or "agent_error"
-        self._pending = []
+        # Closed after each run: an open file could not be moved or deleted on Windows.
+        with SqliteSaver.from_conn_string(str(self.store.checkpoint_path)) as saver:
+            yield saver
 
-    # ── Result ──────────────────────────────────────────────────────────
+    def unfinished(self, thread: str | None = None) -> Unfinished | None:
+        """The given saved turn, or the most recent one."""
+        if self.store is None or not self.store.checkpoint_path.exists():
+            return None
+        with self._checkpoints() as saver:
+            if thread is None:
+                latest = next(iter(saver.list(None, limit=1)), None)
+                if latest is None:
+                    return None
+                thread = latest.config["configurable"]["thread_id"]
+            snapshot = build_graph(self.store, saver).get_state({"configurable": {"thread_id": thread}})
+        # Not `next`: it leaves out a step whose result is saved but not yet applied.
+        if not snapshot.tasks or "context" not in snapshot.values:
+            return None
+        pause = next((i.value for task in snapshot.tasks for i in task.interrupts), None)
+        return Unfinished(
+            thread, ShoppingContext.model_validate(snapshot.values["context"]), pause and Pause.model_validate(pause)
+        )
 
-    def _response(self) -> ShoppingResponse:
-        context, plan = self.context, self.plan or OrchestrationPlan(agents=[])
-        text, options = "", []
-        if self.error_code:
-            text = t(self.error_code if self.error_code == "details_unavailable" else f"chat_{self.error_code}",
-                     context.lang)
-        elif plan.question:
-            text, options = plan.question, plan.options
+    def forget(self, thread: str) -> None:
+        if self.store and self.store.checkpoint_path.exists():
+            with self._checkpoints() as saver:
+                saver.delete_thread(thread)
+
+    # ── Execution ───────────────────────────────────────────────────────
+
+    def _run(
+        self, graph_input: Any, thread: str, context: ShoppingContext
+    ) -> tuple[ShoppingResponse, ShoppingContext]:
+        state: WorkflowState = {"context": context.dump(), "plan": None, "ran": [], "error": None}
+        pause = None
+        with self._checkpoints() as saver:
+            graph = build_graph(self.store, saver)
+            # "sync": a step is on disk before the next one starts, so a crash never loses a paid search.
+            options = {"durability": "sync"} if saver else {}
+            try:
+                for mode, data in graph.stream(
+                    graph_input, {"configurable": {"thread_id": thread}},
+                    stream_mode=["custom", "values"], **options,
+                ):
+                    if mode == "custom":
+                        self.on_event(data)
+                    elif "__interrupt__" in data:
+                        pause = Pause.model_validate(data["__interrupt__"][0].value)
+                    else:
+                        state = data
+            except Exception as exc:
+                logger.exception("Workflow failed: %s", type(exc).__name__)
+                state = {**state, "error": "agent_error"}
+            if saver and not pause:
+                saver.delete_thread(thread)
+        context = ShoppingContext.model_validate(state["context"])
+        return self._response(state, context, pause), context
+
+    @staticmethod
+    def _response(state: WorkflowState, context: ShoppingContext, pause: Pause | None) -> ShoppingResponse:
+        plan = OrchestrationPlan.model_validate(state.get("plan") or {"agents": []})
+        error, text = state.get("error"), ""
+        if pause:
+            text = pause.text
+        elif error:
+            text = t(error if error == "details_unavailable" else f"chat_{error}", context.lang)
         elif plan.agents and context.conversational:
             if not context.advice:
                 write_template(context)
             text = context.advice
         elif context.conversational:
             text = plan.answer or t("chat_done", context.lang)
+        if text and not error:
+            remarks = [t(r.key, context.lang, **r.values) for r in context.remarks]
+            text = " ".join([*remarks, text])
         return ShoppingResponse(
-            text=text, options=options, awaiting_answer=bool(plan.question), result=context.result, comparison=context.compared,
-            details_for=context.details_for, agents=self.agents_run, error_code=self.error_code,
-            offline_reason=context.llm_failure,
+            text=text, options=pause.options if pause else [], pause=pause, result=None if pause else context.result,
+            comparison=context.compared, details_for=context.details_for, agents=state.get("ran", []),
+            error_code=error, offline_reason=context.llm_failure, reports=context.reports,
         )

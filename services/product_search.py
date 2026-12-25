@@ -3,6 +3,7 @@
 import logging
 from dataclasses import dataclass, field
 
+from config.stores import sold_by
 from models.customer_request import CustomerRequest
 from models.product import NormalizedProduct
 from tools.product_normalizer import ProductNormalizer
@@ -26,4 +27,16 @@ def find_products(request: CustomerRequest) -> SearchOutcome:
         "Internet search completed: status=%s products=%d country=%s",
         search.status, len(search.products), country,
     )
-    return SearchOutcome(search.status, search.message, ProductNormalizer().normalize_all(search.products))
+    normalizer = ProductNormalizer()
+    products = [normalizer.normalize(product) for product in search.products]
+    return SearchOutcome(search.status, search.message, unique_offers(products, request.stores))
+
+
+def unique_offers(products: list[NormalizedProduct], stores: list[str]) -> list[NormalizedProduct]:
+    """Remove duplicates, without letting another seller replace an offer of a requested shop."""
+    deduplicate = ProductNormalizer().deduplicate
+    if not stores:
+        return deduplicate(products)
+    wanted = [p for p in products if sold_by(p.seller_name, stores)]
+    others = [p for p in products if not sold_by(p.seller_name, stores)]
+    return deduplicate(wanted) + deduplicate(others)

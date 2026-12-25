@@ -49,7 +49,7 @@ complete purchase criteria.
 plus the change. "Cheaper" means a max_budget below the price of the best product on screen. \
 When the message names a different product, start from scratch.
 - Mandatory criteria: max_budget, min_ram_gb, min_storage_gb, storage_type, condition, \
-delivery_country, brands, excluded_brands. Offers that break them are removed, so fill them \
+delivery_country, brands, excluded_brands, stores. Offers that break them are removed, so fill them \
 only when the person states them.
 - Optional criteria: priorities and use_case. They only influence the ranking.
 - Use null, or an empty list, for anything not stated. Do not guess.

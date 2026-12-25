@@ -9,8 +9,8 @@ from smolagents import ToolCallingAgent
 
 from models.agent_contracts import OrchestrationPlan
 from models.shopping_context import ShoppingContext
-from orchestration import orchestrator, shopping_workflow
-from orchestration.orchestrator import OrchestratorAgent
+from orchestration import graph, shopping_workflow
+from orchestration.orchestrator import Orchestrator
 from orchestration.planning import SEARCH_CHAIN, complete_plan, keyword_plan
 from services import product_search
 from tests.fakes import FakeModel, fake_search
@@ -29,12 +29,13 @@ def searches(monkeypatch):
 
 def chat(query, previous=None, plan=None, **values):
     context = ShoppingContext(query=query, conversational=True, previous_result=previous, **values)
-    return context, OrchestratorAgent(context, plan, MemoryStore()).handle()
+    response, context = Orchestrator(MemoryStore()).start(context, plan)
+    return context, response
 
 
-def test_orchestrator_is_a_smolagents_manager():
-    agent = OrchestratorAgent(ShoppingContext(query="x"))
-    assert isinstance(agent, ToolCallingAgent) and len(agent.managed_agents) == 7
+def test_every_specialist_is_a_smolagents_agent():
+    agents = [create(ShoppingContext(query="x")) for create in graph.FACTORIES.values()]
+    assert len(agents) == 7 and all(isinstance(agent, ToolCallingAgent) for agent in agents)
 
 
 def test_simple_search_does_not_call_every_agent():
@@ -70,7 +71,7 @@ def test_products_on_screen_are_compared_without_a_search(searches):
     assert [p["rank"] for p in response.comparison] == [1, 3]
 
 
-@pytest.mark.parametrize("status", ["no_results", "missing_key", "error"])
+@pytest.mark.parametrize("status", ["no_results", "missing_key"])
 def test_empty_search_skips_the_useless_agents(monkeypatch, status):
     monkeypatch.setattr(product_search, "search_google_shopping",
                         lambda q, country: GoogleShoppingSearch(products=[], status=status, message="Nothing"))
@@ -146,7 +147,7 @@ def test_invalid_plan_falls_back_to_keywords(monkeypatch):
 def test_unexpected_orchestration_error_is_contained(monkeypatch):
     def crash(context):
         raise RuntimeError("boom")
-    monkeypatch.setattr(orchestrator, "keyword_plan", crash)
+    monkeypatch.setattr(graph, "keyword_plan", crash)
     _, response = chat("smartphone")
     assert response.error_code == "agent_error" and response.text
 
