@@ -42,7 +42,11 @@ class ProductNormalizer:
 
     def normalize_all(self, products: list[Product]) -> list[NormalizedProduct]:
         normalized = [self.normalize(p) for p in products]
-        return self._deduplicate(normalized)
+        return self.deduplicate(normalized)
+
+    def deduplicate(self, products: list[NormalizedProduct]) -> list[NormalizedProduct]:
+        """Keep the cheapest offer of each product, for example across several searches."""
+        return self._deduplicate(products)
 
     def _deduplicate(self, products: list[NormalizedProduct]) -> list[NormalizedProduct]:
         seen: dict[str, NormalizedProduct] = {}

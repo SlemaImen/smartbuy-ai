@@ -1,15 +1,15 @@
-from .request_analyzer import RequestAnalyzer
-from .rule_based_agent import RuleBasedAgent
-from .goal_based_agent import GoalBasedAgent
-from .utility_agent import UtilityAgent
-from .recommendation_agent import RecommendationAgent
-from .product_research_agent import ProductResearchAgent
+"""Specialized agents. Each factory builds a SmolAgents agent bound to the context of one request."""
+
+from .comparison_agent import create_comparison_agent
+from .evaluation_agent import create_evaluation_agent
+from .filtering_agent import create_filtering_agent
+from .preference_agent import create_preference_agent
+from .recommendation_agent import create_recommendation_agent
+from .research_agent import create_research_agent
+from .search_agent import create_search_agent
 
 __all__ = [
-    "RequestAnalyzer",
-    "RuleBasedAgent",
-    "GoalBasedAgent",
-    "UtilityAgent",
-    "RecommendationAgent",
-    "ProductResearchAgent",
+    "create_comparison_agent", "create_evaluation_agent", "create_filtering_agent",
+    "create_preference_agent", "create_recommendation_agent", "create_research_agent",
+    "create_search_agent",
 ]

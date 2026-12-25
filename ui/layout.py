@@ -6,14 +6,14 @@ from pathlib import Path
 import streamlit as st
 
 from tools.memory_store import MemoryStore
-from ui.translations import LANGUAGES, t
+from config.translations import LANGUAGES, t
 
 UI_DIR = Path(__file__).resolve().parent
 REPOSITORY = "https://github.com/SlemaImen/smartbuy-ai"
 
 PAGES = {
-    "discover": ("0_Decouvrir.py", "nav_discover", ":material/travel_explore:"),
     "assistant": ("1_Assistant_AI.py", "nav_assistant", ":material/auto_awesome:"),
+    "discover": ("0_Decouvrir.py", "nav_discover", ":material/travel_explore:"),
     "compare": ("2_Comparaison.py", "nav_compare", ":material/compare_arrows:"),
     "favorites": ("4_Favoris.py", "favorites", ":material/favorite:"),
     "preferences": ("3_Preferences.py", "preferences", ":material/tune:"),
@@ -38,7 +38,10 @@ def apply_styles(lang: str) -> None:
             "{direction: rtl; text-align: right;}"
             '[data-testid="stMain"] :is([data-testid="stElementContainer"], [data-testid="stMarkdown"], '
             '[data-testid="stCaptionContainer"]), [data-testid="stDialog"] [data-testid="stMarkdown"]'
-            "{text-align: right;}</style>"
+            "{text-align: right;}"
+            '[data-testid="stChatMessageContent"], [data-testid="stChatMessageContent"] '
+            ':is([data-testid="stMarkdownContainer"], p, li, div) {text-align: right;}'
+            '[data-testid="stChatInputTextArea"] {direction: rtl;}</style>'
         )
 
 
@@ -61,7 +64,7 @@ def navigation(lang: str):
     pages = {}
     for name, (file, label, icon) in PAGES.items():
         title = t(label, lang) + (f" ({count})" if name == "compare" and count else "")
-        pages[name] = st.Page(UI_DIR / "views" / file, title=title, icon=icon, default=name == "discover")
+        pages[name] = st.Page(UI_DIR / "views" / file, title=title, icon=icon, default=name == "assistant")
     st.session_state.pages = pages
     st.logo(UI_DIR / "logo.svg", size="large")
     return st.navigation(list(pages.values()), position="top")

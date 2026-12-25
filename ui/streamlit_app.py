@@ -15,4 +15,6 @@ apply_styles(lang)
 page = navigation(lang)
 language_selector(lang)
 page.run()
-footer(lang)
+# The message field stays at the bottom of the conversation, where a footer would get in the way.
+if page.title != st.session_state.pages["assistant"].title:
+    footer(lang)

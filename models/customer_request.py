@@ -41,4 +41,5 @@ class CustomerRequest(BaseModel):
     )
     brands: list[str] = Field(default_factory=list, description="Accepted brands; empty means any")
     excluded_brands: list[str] = Field(default_factory=list)
+    stores: list[str] = Field(default_factory=list, description="Accepted shops; empty means any")
     use_case: str | None = Field(None, description="Intended use, e.g. programming, gaming")

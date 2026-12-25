@@ -4,14 +4,13 @@ from typing import Any, Callable
 
 import streamlit as st
 
-from agents.request_analyzer import RequestAnalyzer
-from agents.shopping_assistant import ConversationState, Reply
+from orchestration.shopping_assistant import ConversationState, Reply, ShoppingAssistant
 from config.brands import BRANDS
 from config.settings import SUPPORTED_COUNTRIES
-from graph.shopping_workflow import run_pipeline
+from orchestration.shopping_workflow import run_pipeline, understand_request
 from models.customer_request import CustomerRequest
 from ui.components import size_label
-from ui.translations import t
+from config.translations import t
 
 LIMIT_FILTERS = {
     "max_budget": "filter_budget", "condition": "condition", "min_ram_gb": "filter_ram",
@@ -49,25 +48,34 @@ def apply_filters(request: CustomerRequest, filters: dict[str, Any]) -> Customer
 
 def run_search(query: str, filters: dict[str, Any], on_step: Callable[[str], None]) -> dict[str, Any]:
     store = st.session_state.store
-    on_step("analyze")
-    request = apply_filters(RequestAnalyzer().analyze(query), filters)
-    result = run_pipeline(query, request=request, preferences=store.preferences(), on_step=on_step)
+    preferences = store.preferences()
+    request = apply_filters(understand_request(query, preferences, on_step), filters)
+    result = run_pipeline(query, request=request, preferences=preferences, on_step=on_step)
     if result["recommendations"]:
         store.add_search(query, result)
     return result
 
 
-def continue_in_chat(result: dict[str, Any]) -> None:
+def load_past_search(result: dict[str, Any], lang: str) -> None:
+    st.session_state.current_result = result
+    continue_in_chat(result, lang)
+
+
+def continue_in_chat(result: dict[str, Any], lang: str) -> None:
     """Hand the results to the assistant, keeping the conversation they may come from."""
     state = st.session_state.get("chat_state")
     if state is not None and state.result is result:
         return
+    if state is not None:
+        ShoppingAssistant(st.session_state.store).drop(state)
     state = ConversationState()
     state.load_result(result)
     st.session_state.chat_state = state
     st.session_state.chat_log = [
         {"role": "user", "text": result["request"]["raw_query"]},
-        {"role": "assistant", "reply": Reply(products=result["recommendations"], result=result)},
+        {"role": "assistant", "reply": Reply(
+            text=t("chat_continue", lang, n=len(result["recommendations"])), products=result["recommendations"], result=result,
+        )},
     ]
 
 
@@ -150,7 +158,10 @@ def search_form(lang: str) -> tuple[str, dict[str, Any], bool]:
 
 def understood_criteria(result: dict[str, Any], lang: str) -> list[str]:
     """Short labels for the criteria that shaped a result."""
-    request = CustomerRequest(**result["request"])
+    return request_labels(CustomerRequest(**result["request"]), lang)
+
+
+def request_labels(request: CustomerRequest, lang: str) -> list[str]:
     limits = request.hard_constraints
     labels = []
     if limits.max_budget:
@@ -163,4 +174,5 @@ def understood_criteria(result: dict[str, Any], lang: str) -> list[str]:
         labels.append(f"{t('storage', lang)} ≥ {size_label(limits.min_storage_gb, lang)}")
     if limits.delivery_country:
         labels.append(limits.delivery_country)
-    return labels + request.brands
+    excluded = [f"{t('without', lang)} {brand}" for brand in request.excluded_brands]
+    return [*labels, *request.brands, *excluded, *request.stores]

@@ -1,5 +1,8 @@
 """Fake offers shared by the tests."""
 
+from smolagents import ChatMessage, MessageRole, Model
+from smolagents.models import ChatMessageToolCall, ChatMessageToolCallFunction
+
 from tools.serpapi_google_shopping import GoogleShoppingSearch, google_shopping_result_to_product
 
 OFFERS = [
@@ -23,3 +26,22 @@ def fake_search(calls: list | None = None):
         return GoogleShoppingSearch(products=products, status="live")
 
     return search
+
+
+class FakeModel(Model):
+    """A language model that gives scripted final answers. An exception in the script is raised."""
+
+    def __init__(self, answers: list):
+        super().__init__(model_id="fake")
+        self.answers = list(answers)
+        self.calls = 0
+
+    def generate(self, messages, **kwargs) -> ChatMessage:
+        self.calls += 1
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return ChatMessage(role=MessageRole.ASSISTANT, content="", tool_calls=[ChatMessageToolCall(
+            id=f"c{self.calls}", type="function",
+            function=ChatMessageToolCallFunction(name="final_answer", arguments=answer),
+        )])

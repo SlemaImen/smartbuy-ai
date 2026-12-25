@@ -9,7 +9,7 @@ import streamlit as st
 from config.settings import SUPPORTED_COUNTRIES
 from config.scoring_weights import get_weights
 from ui.layout import init_session, page_title
-from ui.translations import t
+from config.translations import t
 
 lang = init_session()
 

@@ -1,4 +1,4 @@
-"""Home page: search, filters and ranked recommendations."""
+"""Search page: search, filters and ranked recommendations."""
 
 import os
 import sys
@@ -14,7 +14,7 @@ from ui.layout import empty_state, go_to, init_session
 from ui.search import (
     SORTS, continue_in_chat, example_chips, run_search, search_form, sort_products, understood_criteria,
 )
-from ui.translations import EXAMPLES, STEP_LABELS, t
+from config.translations import EXAMPLES, STEP_LABELS, t
 
 PAGE_SIZE = 6
 SKELETON = '<div class="skeleton-grid">' + '<div class="skeleton"><i></i><b></b><b></b><b></b></div>' * 3 + "</div>"
@@ -65,7 +65,7 @@ def results(result: dict) -> None:
             st.session_state.shown = shown + PAGE_SIZE
             st.rerun()
         if st.button(t("refine_in_chat", lang), icon=":material/auto_awesome:", key="refine"):
-            continue_in_chat(result)
+            continue_in_chat(result, lang)
             go_to("assistant")
     if result["rejected"]:
         with st.expander(f"{t('rejected_products', lang)} ({len(result['rejected'])})"):

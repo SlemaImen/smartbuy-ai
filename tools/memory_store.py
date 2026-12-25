@@ -34,6 +34,11 @@ class MemoryStore:
         with closing(self._connect()) as db:
             db.executescript(_SCHEMA)
 
+    @property
+    def checkpoint_path(self) -> Path:
+        """Where the workflow saves unfinished conversations."""
+        return self.path.with_name(f"{self.path.stem}-checkpoints.db")
+
     def _connect(self) -> sqlite3.Connection:
         return sqlite3.connect(self.path, timeout=10)
 
@@ -94,3 +99,8 @@ class MemoryStore:
         with closing(self._connect()) as db, db:
             for table in ("favorites", "history", "preferences"):
                 db.execute(f"DELETE FROM {table}")
+        if self.checkpoint_path.exists():
+            with closing(sqlite3.connect(self.checkpoint_path, timeout=10)) as db, db:
+                known = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+                for table in {"checkpoints", "writes"} & known:
+                    db.execute(f"DELETE FROM {table}")

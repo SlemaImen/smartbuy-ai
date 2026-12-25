@@ -3,7 +3,7 @@
 import sys
 import json
 import logging
-from graph.shopping_workflow import run_pipeline
+from orchestration.shopping_workflow import run_pipeline
 
 logging.basicConfig(
     level=logging.INFO,

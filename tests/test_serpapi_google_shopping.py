@@ -1,4 +1,5 @@
-from graph import shopping_workflow
+from orchestration import shopping_workflow
+from services import product_search
 from tools import serpapi_google_shopping
 import pytest
 import requests
@@ -36,7 +37,7 @@ def test_google_shopping_result_conversion():
 
 def test_pipeline_returns_no_local_products_when_api_key_is_missing(monkeypatch):
     monkeypatch.setattr(
-        shopping_workflow,
+        product_search,
         "search_google_shopping",
         lambda *args, **kwargs: GoogleShoppingSearch(
             products=[],
@@ -58,7 +59,7 @@ def test_pipeline_returns_no_local_products_when_api_key_is_missing(monkeypatch)
 
 def test_empty_live_search_does_not_use_demo_fallback(monkeypatch):
     monkeypatch.setattr(
-        shopping_workflow,
+        product_search,
         "search_google_shopping",
         lambda *args, **kwargs: GoogleShoppingSearch(
             products=[],
