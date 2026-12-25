@@ -1,7 +1,7 @@
 """Centralized translations for SmartBuy AI UI."""
 
 LANGUAGES = {
-    "Francais": "fr",
+    "Français": "fr",
     "English": "en",
     "العربية": "ar",
     "Deutsch": "de",
@@ -9,41 +9,11 @@ LANGUAGES = {
 
 T = {
     # ── Dashboard ───────────────────────────────────────────────────────
-    "app_subtitle": {
-        "fr": "Shop smarter. Choose better.",
-        "en": "Shop smarter. Choose better.",
-        "ar": "تسوق بذكاء. اختر الأفضل.",
-        "de": "Klüger einkaufen. Besser wählen.",
-    },
     "app_desc": {
         "fr": "Assistant d'achat intelligent — compare les offres, explique ses recommandations et vous laisse décider.",
         "en": "Smart shopping assistant — compares offers, explains recommendations and lets you decide.",
         "ar": "مساعد تسوق ذكي — يقارن العروض، يشرح التوصيات ويتركك تقرر.",
         "de": "Intelligenter Einkaufsassistent — vergleicht Angebote, erklärt Empfehlungen und lässt Sie entscheiden.",
-    },
-    "assistant_ai": {
-        "fr": "Assistant AI",
-        "en": "AI Assistant",
-        "ar": "المساعد الذكي",
-        "de": "KI-Assistent",
-    },
-    "assistant_desc": {
-        "fr": "Décrivez votre besoin en langage naturel. L'assistant analyse, recherche et recommande.",
-        "en": "Describe your need in natural language. The assistant analyzes, searches and recommends.",
-        "ar": "صف احتياجك بلغة طبيعية. المساعد يحلل ويبحث ويوصي.",
-        "de": "Beschreiben Sie Ihren Bedarf in natürlicher Sprache. Der Assistent analysiert, sucht und empfiehlt.",
-    },
-    "comparison": {
-        "fr": "Comparaison",
-        "en": "Comparison",
-        "ar": "المقارنة",
-        "de": "Vergleich",
-    },
-    "comparison_desc": {
-        "fr": "Comparez les produits côte à côte : prix total, scores, caractéristiques.",
-        "en": "Compare products side by side: total price, scores, features.",
-        "ar": "قارن المنتجات جنباً إلى جنب: السعر الإجمالي، النتائج، المواصفات.",
-        "de": "Produkte nebeneinander vergleichen: Gesamtpreis, Bewertungen, Eigenschaften.",
     },
     "preferences": {
         "fr": "Préférences",
@@ -51,23 +21,11 @@ T = {
         "ar": "التفضيلات",
         "de": "Einstellungen",
     },
-    "preferences_desc": {
-        "fr": "Pays de livraison, importance des critères et mémoire.",
-        "en": "Delivery country, criteria weights and memory.",
-        "ar": "بلد التوصيل، أوزان المعايير والذاكرة.",
-        "de": "Lieferland, Kriteriengewichtung und Gedächtnis.",
-    },
     "recent_searches": {
         "fr": "Recherches récentes",
         "en": "Recent searches",
         "ar": "عمليات البحث الأخيرة",
         "de": "Letzte Suchen",
-    },
-    "no_search_yet": {
-        "fr": "Aucune recherche récente. Ouvrez **Assistant AI** dans le menu latéral pour commencer.",
-        "en": "No recent search. Open **AI Assistant** in the sidebar to start.",
-        "ar": "لا توجد عمليات بحث حديثة. افتح **المساعد الذكي** من القائمة الجانبية للبدء.",
-        "de": "Keine aktuelle Suche. Öffnen Sie **KI-Assistent** in der Seitenleiste, um zu beginnen.",
     },
     "results": {
         "fr": "résultats",
@@ -205,23 +163,11 @@ T = {
         "ar": "مثال: أبحث عن حاسوب محمول جديد للبرمجة، 16 جيجا رام، SSD 512 جيجا، ميزانية قصوى 1000 يورو.",
         "de": "Z.B.: Ich suche einen neuen Laptop zum Programmieren, 16 GB RAM, 512 GB SSD, max. 1000 EUR.",
     },
-    "btn_search": {
-        "fr": "Analyser et rechercher",
-        "en": "Analyze and search",
-        "ar": "تحليل والبحث",
-        "de": "Analysieren und suchen",
-    },
     "examples": {
         "fr": "Exemples",
         "en": "Examples",
         "ar": "أمثلة",
         "de": "Beispiele",
-    },
-    "per_page": {
-        "fr": "Produits par page",
-        "en": "Products per page",
-        "ar": "منتجات في الصفحة",
-        "de": "Produkte pro Seite",
     },
     "progress_analyze": {
         "fr": "Analyse de votre demande...",
@@ -235,59 +181,17 @@ T = {
         "ar": "البحث عن منتجات عبر الإنترنت...",
         "de": "Online nach Produkten suchen...",
     },
-    "progress_normalize": {
-        "fr": "Normalisation des données...",
-        "en": "Normalizing data...",
-        "ar": "تطبيع البيانات...",
-        "de": "Daten normalisieren...",
-    },
     "progress_filter": {
         "fr": "Filtrage par contraintes...",
         "en": "Filtering by constraints...",
         "ar": "التصفية حسب القيود...",
         "de": "Filtern nach Einschränkungen...",
     },
-    "progress_goals": {
-        "fr": "Évaluation des objectifs...",
-        "en": "Evaluating goals...",
-        "ar": "تقييم الأهداف...",
-        "de": "Ziele bewerten...",
-    },
     "progress_scoring": {
         "fr": "Scoring multi-critères...",
         "en": "Multi-criteria scoring...",
         "ar": "التقييم متعدد المعايير...",
         "de": "Multi-Kriterien-Bewertung...",
-    },
-    "progress_recommend": {
-        "fr": "Génération des recommandations...",
-        "en": "Generating recommendations...",
-        "ar": "إنشاء التوصيات...",
-        "de": "Empfehlungen generieren...",
-    },
-    "found": {
-        "fr": "Trouvés",
-        "en": "Found",
-        "ar": "وُجد",
-        "de": "Gefunden",
-    },
-    "best_score": {
-        "fr": "Meilleur score",
-        "en": "Best score",
-        "ar": "أفضل نتيجة",
-        "de": "Beste Bewertung",
-    },
-    "price_1": {
-        "fr": "Prix #1",
-        "en": "Price #1",
-        "ar": "سعر #1",
-        "de": "Preis #1",
-    },
-    "tab_recommendations": {
-        "fr": "Recommandations",
-        "en": "Recommendations",
-        "ar": "التوصيات",
-        "de": "Empfehlungen",
     },
     "tab_table": {
         "fr": "Tableau comparatif",
@@ -318,12 +222,6 @@ T = {
         "en": "Score",
         "ar": "النتيجة",
         "de": "Bewertung",
-    },
-    "goals_compliance": {
-        "fr": "Objectifs",
-        "en": "Goals",
-        "ar": "الأهداف",
-        "de": "Ziele",
     },
     "budget": {
         "fr": "Budget",
@@ -379,71 +277,17 @@ T = {
         "ar": "السعر الإجمالي",
         "de": "Gesamtpreis",
     },
-    "data_complete": {
-        "fr": "Données complètes",
-        "en": "Data complete",
-        "ar": "بيانات كاملة",
-        "de": "Daten vollständig",
-    },
     "not_provided": {
         "fr": "non communiqué",
         "en": "not provided",
         "ar": "غير متوفر",
         "de": "nicht angegeben",
     },
-    "view_seller": {
-        "fr": "Voir chez le vendeur",
-        "en": "View at seller",
-        "ar": "عرض لدى البائع",
-        "de": "Beim Verkäufer ansehen",
-    },
     "source": {
         "fr": "Source",
         "en": "Source",
         "ar": "المصدر",
         "de": "Quelle",
-    },
-    "collected": {
-        "fr": "Collecté le",
-        "en": "Collected on",
-        "ar": "جُمع في",
-        "de": "Erfasst am",
-    },
-    "verify_price": {
-        "fr": "Vérifiez le prix final chez le vendeur",
-        "en": "Verify the final price at the seller",
-        "ar": "تحقق من السعر النهائي لدى البائع",
-        "de": "Überprüfen Sie den Endpreis beim Verkäufer",
-    },
-    "page_of": {
-        "fr": "Page {current} / {total} ({start}-{end} sur {items} produits)",
-        "en": "Page {current} / {total} ({start}-{end} of {items} products)",
-        "ar": "صفحة {current} / {total} ({start}-{end} من {items} منتج)",
-        "de": "Seite {current} / {total} ({start}-{end} von {items} Produkten)",
-    },
-    "first": {
-        "fr": "Début",
-        "en": "First",
-        "ar": "البداية",
-        "de": "Anfang",
-    },
-    "previous": {
-        "fr": "Préc.",
-        "en": "Prev.",
-        "ar": "السابق",
-        "de": "Zurück",
-    },
-    "next": {
-        "fr": "Suiv.",
-        "en": "Next",
-        "ar": "التالي",
-        "de": "Weiter",
-    },
-    "last": {
-        "fr": "Fin",
-        "en": "Last",
-        "ar": "النهاية",
-        "de": "Ende",
     },
     "no_eligible": {
         "fr": "Aucun produit éligible. {n} produits rejetés.",
@@ -480,12 +324,6 @@ T = {
         "en": "Price vs Score",
         "ar": "السعر مقابل النتيجة",
         "de": "Preis vs Bewertung",
-    },
-    "goals_detail": {
-        "fr": "Conformité aux objectifs",
-        "en": "Goal compliance",
-        "ar": "الامتثال للأهداف",
-        "de": "Zielkonformität",
     },
     "brand": {
         "fr": "Marque",
@@ -537,18 +375,6 @@ T = {
         "ar": "اختر منتجين على الأقل.",
         "de": "Wählen Sie mindestens 2 Produkte.",
     },
-    "side_by_side": {
-        "fr": "Vue côte à côte",
-        "en": "Side by side view",
-        "ar": "عرض جنباً إلى جنب",
-        "de": "Nebeneinander-Ansicht",
-    },
-    "best_choice": {
-        "fr": "Meilleur choix",
-        "en": "Best choice",
-        "ar": "أفضل اختيار",
-        "de": "Beste Wahl",
-    },
     "tradeoffs": {
         "fr": "Compromis",
         "en": "Trade-offs",
@@ -566,12 +392,6 @@ T = {
         "en": "Best score",
         "ar": "أفضل نتيجة",
         "de": "Beste Bewertung",
-    },
-    "best_compliance": {
-        "fr": "Meilleure conformité",
-        "en": "Best compliance",
-        "ar": "أفضل امتثال",
-        "de": "Beste Konformität",
     },
     "no_purchase": {
         "fr": "SmartBuy AI ne réalise aucun achat. Ouvrez le site du vendeur pour vérifier et acheter.",
@@ -604,12 +424,6 @@ T = {
         "en": "These settings will be used for all your searches.",
         "ar": "سيتم استخدام هذه الإعدادات لجميع عمليات البحث.",
         "de": "Diese Einstellungen gelten für alle Ihre Suchen.",
-    },
-    "delivery_currency": {
-        "fr": "Livraison et devise",
-        "en": "Delivery and currency",
-        "ar": "التوصيل والعملة",
-        "de": "Lieferung und Währung",
     },
     "delivery_country": {
         "fr": "Pays de livraison",
@@ -986,10 +800,10 @@ T = {
         "de": "Favoriten",
     },
     "no_favorites": {
-        "fr": "Aucun favori. Cliquez sur le cœur d'un produit pour le garder ici.",
-        "en": "No favorites yet. Click the heart on a product to keep it here.",
-        "ar": "لا توجد مفضلات. انقر على القلب لحفظ منتج هنا.",
-        "de": "Noch keine Favoriten. Klicken Sie auf das Herz eines Produkts.",
+        "fr": "Cliquez sur le cœur d'un produit pour le garder ici.",
+        "en": "Click the heart on a product to keep it here.",
+        "ar": "انقر على القلب لحفظ منتج هنا.",
+        "de": "Klicken Sie auf das Herz eines Produkts.",
     },
     "favorite_price_note": {
         "fr": "Prix relevé le {date}. Vérifiez le prix actuel chez le vendeur.",
@@ -1033,6 +847,401 @@ T = {
         "ar": "ما يتذكره المساعد",
         "de": "Was sich der Assistent gemerkt hat",
     },
+
+    # ── Navigation and footer ───────────────────────────────────────────
+    "nav_discover": {
+        "fr": "Découvrir",
+        "en": "Discover",
+        "ar": "اكتشف",
+        "de": "Entdecken",
+    },
+    "nav_assistant": {
+        "fr": "Assistant",
+        "en": "Assistant",
+        "ar": "المساعد",
+        "de": "Assistent",
+    },
+    "nav_compare": {
+        "fr": "Comparer",
+        "en": "Compare",
+        "ar": "قارن",
+        "de": "Vergleichen",
+    },
+    "footer_buying": {
+        "fr": "Vos achats",
+        "en": "Your purchases",
+        "ar": "مشترياتك",
+        "de": "Ihre Einkäufe",
+    },
+    "footer_project": {
+        "fr": "Le projet",
+        "en": "The project",
+        "ar": "المشروع",
+        "de": "Das Projekt",
+    },
+    "footer_sources": {
+        "fr": "Offres issues de Google Shopping.",
+        "en": "Offers from Google Shopping.",
+        "ar": "العروض من Google Shopping.",
+        "de": "Angebote aus Google Shopping.",
+    },
+
+    # ── Product cards and explanations ──────────────────────────────────
+    "best_match": {
+        "fr": "Notre meilleur choix",
+        "en": "Our best match",
+        "ar": "أفضل اختيار لدينا",
+        "de": "Unsere beste Wahl",
+    },
+    "ai_score": {
+        "fr": "Score IA",
+        "en": "AI score",
+        "ar": "تقييم الذكاء الاصطناعي",
+        "de": "KI-Score",
+    },
+    "ai_score_help": {
+        "fr": "Compare les offres de cette recherche entre elles. Ce n'est pas une note de qualité absolue.",
+        "en": "Compares the offers of this search with each other. It is not an absolute quality rating.",
+        "ar": "يقارن عروض هذا البحث فيما بينها، وليس تقييماً مطلقاً للجودة.",
+        "de": "Vergleicht die Angebote dieser Suche miteinander. Es ist kein absolutes Qualitätsurteil.",
+    },
+    "why_title": {
+        "fr": "Pourquoi ce produit ?",
+        "en": "Why this product?",
+        "ar": "لماذا هذا المنتج؟",
+        "de": "Warum dieses Produkt?",
+    },
+    "score_detail": {
+        "fr": "Détail du score",
+        "en": "Score breakdown",
+        "ar": "تفاصيل النتيجة",
+        "de": "Score im Detail",
+    },
+    "why_price_high": {
+        "fr": "Parmi les moins chers de cette recherche",
+        "en": "Among the cheapest in this search",
+        "ar": "من بين الأرخص في هذا البحث",
+        "de": "Unter den günstigsten dieser Suche",
+    },
+    "why_price_low": {
+        "fr": "Parmi les plus chers de cette recherche",
+        "en": "Among the most expensive in this search",
+        "ar": "من بين الأغلى في هذا البحث",
+        "de": "Unter den teuersten dieser Suche",
+    },
+    "why_performance_high": {
+        "fr": "Mémoire et stockage parmi les meilleurs",
+        "en": "Memory and storage among the best",
+        "ar": "الذاكرة والتخزين من بين الأفضل",
+        "de": "Arbeitsspeicher und Speicher unter den besten",
+    },
+    "why_performance_low": {
+        "fr": "Mémoire et stockage plus limités",
+        "en": "More limited memory and storage",
+        "ar": "ذاكرة وتخزين محدودان",
+        "de": "Weniger Arbeitsspeicher und Speicher",
+    },
+    "why_battery_high": {
+        "fr": "Autonomie parmi les meilleures",
+        "en": "Battery life among the best",
+        "ar": "عمر بطارية من بين الأفضل",
+        "de": "Akkulaufzeit unter den besten",
+    },
+    "why_battery_low": {
+        "fr": "Autonomie plus courte que les autres",
+        "en": "Shorter battery life than others",
+        "ar": "عمر بطارية أقصر من غيره",
+        "de": "Kürzere Akkulaufzeit als andere",
+    },
+    "why_warranty_high": {
+        "fr": "Garantie parmi les plus longues",
+        "en": "Warranty among the longest",
+        "ar": "ضمان من بين الأطول",
+        "de": "Garantie unter den längsten",
+    },
+    "why_warranty_low": {
+        "fr": "Garantie plus courte que les autres",
+        "en": "Shorter warranty than others",
+        "ar": "ضمان أقصر من غيره",
+        "de": "Kürzere Garantie als andere",
+    },
+    "why_reviews_high": {
+        "fr": "Très bien noté : {rating}/5 sur {n} avis",
+        "en": "Highly rated: {rating}/5 from {n} reviews",
+        "ar": "تقييم مرتفع: {rating}/5 من {n} تقييم",
+        "de": "Sehr gut bewertet: {rating}/5 bei {n} Bewertungen",
+    },
+    "why_reviews_low": {
+        "fr": "Avis mitigés : {rating}/5",
+        "en": "Mixed reviews: {rating}/5",
+        "ar": "تقييمات متباينة: {rating}/5",
+        "de": "Gemischte Bewertungen: {rating}/5",
+    },
+    "why_reviews_few": {
+        "fr": "Peu d'avis pour juger ({n})",
+        "en": "Few reviews to judge by ({n})",
+        "ar": "تقييمات قليلة للحكم ({n})",
+        "de": "Wenige Bewertungen ({n})",
+    },
+    "why_unknown": {
+        "fr": "Non communiqué : {criteria}",
+        "en": "Not provided: {criteria}",
+        "ar": "غير متوفر: {criteria}",
+        "de": "Nicht angegeben: {criteria}",
+    },
+    "why_balanced": {
+        "fr": "Bon équilibre entre vos critères",
+        "en": "Good balance across your criteria",
+        "ar": "توازن جيد بين معاييرك",
+        "de": "Gute Balance Ihrer Kriterien",
+    },
+    "compare_add": {
+        "fr": "Comparer",
+        "en": "Compare",
+        "ar": "قارن",
+        "de": "Vergleichen",
+    },
+    "compare_added": {
+        "fr": "Ajouté",
+        "en": "Added",
+        "ar": "تمت الإضافة",
+        "de": "Hinzugefügt",
+    },
+    "compare_full": {
+        "fr": "4 produits au maximum. Retirez-en un pour continuer.",
+        "en": "4 products at most. Remove one to continue.",
+        "ar": "4 منتجات كحد أقصى. أزل واحداً للمتابعة.",
+        "de": "Höchstens 4 Produkte. Entfernen Sie eines.",
+    },
+    "compare_scores_note": {
+        "fr": "Ces produits viennent de recherches différentes : leurs scores ne sont pas comparables entre eux.",
+        "en": "These products come from different searches, so their scores cannot be compared.",
+        "ar": "هذه المنتجات من عمليات بحث مختلفة، لذا لا يمكن مقارنة نتائجها.",
+        "de": "Diese Produkte stammen aus verschiedenen Suchen, ihre Scores sind nicht vergleichbar.",
+    },
+    "best_value": {
+        "fr": "meilleure valeur",
+        "en": "best value",
+        "ar": "أفضل قيمة",
+        "de": "bester Wert",
+    },
+    "rating": {
+        "fr": "Note",
+        "en": "Rating",
+        "ar": "التقييم",
+        "de": "Bewertung",
+    },
+    "review_count": {
+        "fr": "Nombre d'avis",
+        "en": "Number of reviews",
+        "ar": "عدد التقييمات",
+        "de": "Anzahl Bewertungen",
+    },
+    "condition": {
+        "fr": "État",
+        "en": "Condition",
+        "ar": "الحالة",
+        "de": "Zustand",
+    },
+    "processor": {
+        "fr": "Processeur",
+        "en": "Processor",
+        "ar": "المعالج",
+        "de": "Prozessor",
+    },
+    "shipping": {
+        "fr": "Livraison",
+        "en": "Shipping",
+        "ar": "الشحن",
+        "de": "Versand",
+    },
+    "free": {
+        "fr": "Gratuite",
+        "en": "Free",
+        "ar": "مجاني",
+        "de": "Kostenlos",
+    },
+    "included": {
+        "fr": "livraison incluse",
+        "en": "shipping included",
+        "ar": "شامل الشحن",
+        "de": "inkl. Versand",
+    },
+
+    # ── Discover page ───────────────────────────────────────────────────
+    "hero_title": {
+        "fr": "Trouvez le bon produit, et sachez pourquoi.",
+        "en": "Find the right product, and know why.",
+        "ar": "اعثر على المنتج المناسب، واعرف السبب.",
+        "de": "Das richtige Produkt finden und wissen, warum.",
+    },
+    "hero_text": {
+        "fr": "Décrivez votre besoin. SmartBuy AI compare les offres en ligne et explique chaque recommandation.",
+        "en": "Describe what you need. SmartBuy AI compares online offers and explains every recommendation.",
+        "ar": "صف ما تحتاجه. يقارن SmartBuy AI العروض ويشرح كل توصية.",
+        "de": "Beschreiben Sie Ihren Bedarf. SmartBuy AI vergleicht Angebote und erklärt jede Empfehlung.",
+    },
+    "search_label": {
+        "fr": "Que cherchez-vous ?",
+        "en": "What are you looking for?",
+        "ar": "عمّ تبحث؟",
+        "de": "Was suchen Sie?",
+    },
+    "search_short_placeholder": {
+        "fr": "Ex. : ordinateur portable pour programmer",
+        "en": "E.g. laptop for programming",
+        "ar": "مثال: حاسوب محمول للبرمجة",
+        "de": "Z. B. Laptop zum Programmieren",
+    },
+    "search_button": {
+        "fr": "Rechercher",
+        "en": "Search",
+        "ar": "بحث",
+        "de": "Suchen",
+    },
+    "search_empty": {
+        "fr": "Écrivez d'abord ce que vous cherchez.",
+        "en": "First write what you are looking for.",
+        "ar": "اكتب أولاً ما تبحث عنه.",
+        "de": "Geben Sie zuerst ein, was Sie suchen.",
+    },
+    "search_wait": {
+        "fr": "Cela prend en général quelques secondes.",
+        "en": "This usually takes a few seconds.",
+        "ar": "يستغرق هذا عادةً بضع ثوانٍ.",
+        "de": "Das dauert meist einige Sekunden.",
+    },
+    "filters": {
+        "fr": "Filtres",
+        "en": "Filters",
+        "ar": "عوامل التصفية",
+        "de": "Filter",
+    },
+    "filter_any": {
+        "fr": "Indifférent",
+        "en": "Any",
+        "ar": "الكل",
+        "de": "Beliebig",
+    },
+    "filter_budget": {
+        "fr": "Budget maximum (EUR)",
+        "en": "Maximum budget (EUR)",
+        "ar": "الميزانية القصوى (EUR)",
+        "de": "Maximales Budget (EUR)",
+    },
+    "filter_ram": {
+        "fr": "RAM minimum",
+        "en": "Minimum RAM",
+        "ar": "الحد الأدنى للذاكرة",
+        "de": "RAM mindestens",
+    },
+    "filter_storage": {
+        "fr": "Stockage minimum",
+        "en": "Minimum storage",
+        "ar": "الحد الأدنى للتخزين",
+        "de": "Speicher mindestens",
+    },
+    "filter_country_default": {
+        "fr": "Selon mes préférences ({country})",
+        "en": "From my preferences ({country})",
+        "ar": "حسب تفضيلاتي ({country})",
+        "de": "Aus meinen Einstellungen ({country})",
+    },
+    "results_count": {
+        "fr": "{kept} offres retenues sur {found} trouvées",
+        "en": "{kept} offers kept out of {found} found",
+        "ar": "{kept} عرضاً مناسباً من أصل {found}",
+        "de": "{kept} passende von {found} gefundenen Angeboten",
+    },
+    "sort_by": {
+        "fr": "Trier par",
+        "en": "Sort by",
+        "ar": "ترتيب حسب",
+        "de": "Sortieren nach",
+    },
+    "sort_recommended": {
+        "fr": "Recommandé",
+        "en": "Recommended",
+        "ar": "الموصى به",
+        "de": "Empfohlen",
+    },
+    "sort_price_low": {
+        "fr": "Prix croissant",
+        "en": "Price: low to high",
+        "ar": "السعر: من الأقل",
+        "de": "Preis aufsteigend",
+    },
+    "sort_price_high": {
+        "fr": "Prix décroissant",
+        "en": "Price: high to low",
+        "ar": "السعر: من الأعلى",
+        "de": "Preis absteigend",
+    },
+    "sort_rating": {
+        "fr": "Mieux notés",
+        "en": "Top rated",
+        "ar": "الأعلى تقييماً",
+        "de": "Beste Bewertung",
+    },
+    "refine_in_chat": {
+        "fr": "Affiner avec l'assistant",
+        "en": "Refine with the assistant",
+        "ar": "حسّن البحث مع المساعد",
+        "de": "Mit dem Assistenten verfeinern",
+    },
+    "compare_empty": {
+        "fr": "Rien à comparer pour l'instant",
+        "en": "Nothing to compare yet",
+        "ar": "لا يوجد ما يمكن مقارنته بعد",
+        "de": "Noch nichts zu vergleichen",
+    },
+    "compare_empty_help": {
+        "fr": "Lancez une recherche, puis cliquez sur « Comparer » sur 2 à 4 produits.",
+        "en": "Run a search, then click \"Compare\" on 2 to 4 products.",
+        "ar": "ابدأ بحثاً، ثم انقر على «قارن» في 2 إلى 4 منتجات.",
+        "de": "Starten Sie eine Suche und klicken Sie bei 2 bis 4 Produkten auf „Vergleichen“.",
+    },
+    "start_search": {
+        "fr": "Lancer une recherche",
+        "en": "Start a search",
+        "ar": "ابدأ البحث",
+        "de": "Suche starten",
+    },
+    "favorites_empty": {
+        "fr": "Aucun favori pour l'instant",
+        "en": "No favorites yet",
+        "ar": "لا توجد مفضلات بعد",
+        "de": "Noch keine Favoriten",
+    },
+    "favorites_help": {
+        "fr": "Vos produits gardés de côté. Les prix datent du jour de l'ajout.",
+        "en": "Products you set aside. Prices date from the day you added them.",
+        "ar": "منتجاتك المحفوظة. الأسعار من يوم الإضافة.",
+        "de": "Ihre gemerkten Produkte. Preise vom Tag des Hinzufügens.",
+    },
+    "unit_gb": {
+        "fr": "Go",
+        "en": "GB",
+        "ar": "GB",
+        "de": "GB",
+    },
+    "unit_tb": {
+        "fr": "To",
+        "en": "TB",
+        "ar": "TB",
+        "de": "TB",
+    },
+}
+
+EXAMPLES = {
+    "fr": ["Laptop pour programmer, 16 Go RAM, max 1000 euros", "Smartphone pas cher, bonne batterie, max 400 euros", "Casque bluetooth pour le train"],
+    "en": ["Laptop for programming, 16GB RAM, max 1000 EUR", "Cheap smartphone with good battery, max 400 EUR", "Bluetooth headphones for the train"],
+    "ar": ["حاسوب محمول للبرمجة، 16 جيجا رام، أقصى 1000 يورو", "هاتف ذكي رخيص مع بطارية جيدة، أقصى 400 يورو", "سماعات bluetooth للقطار"],
+    "de": ["Laptop zum Programmieren, 16GB RAM, max 1000 EUR", "Günstiges Smartphone mit gutem Akku, max 400 EUR", "Bluetooth Kopfhörer für den Zug"],
+}
+STEP_LABELS = {
+    "thinking": "step_thinking", "analyze": "progress_analyze", "search": "progress_search",
+    "filter": "progress_filter", "scoring": "progress_scoring", "details": "step_details",
 }
 
 
@@ -1042,89 +1251,3 @@ def t(key: str, lang: str = "fr", **kwargs) -> str:
     if kwargs:
         text = text.format(**kwargs)
     return text
-
-
-def init_session():
-    """Ensure shared session state defaults exist on every page."""
-    import streamlit as st
-
-    from tools.memory_store import MemoryStore
-
-    if "store" not in st.session_state:
-        st.session_state.store = MemoryStore()
-        st.session_state.lang = st.session_state.store.preferences().get("lang", "fr")
-    st.session_state.setdefault("current_result", None)
-    return st.session_state.lang
-
-
-def lang_selector(sidebar_key: str = "lang_sel") -> str:
-    """Render a language selector in the sidebar and return the active lang."""
-    import streamlit as st
-
-    lang = st.session_state.get("lang", "fr")
-    st.markdown(f"**🌐 {t('language', lang)}**")
-    names = list(LANGUAGES.keys())
-    codes = list(LANGUAGES.values())
-    idx = codes.index(lang) if lang in codes else 0
-    chosen = st.selectbox(
-        t("language", lang), names, index=idx,
-        label_visibility="collapsed", key=sidebar_key,
-    )
-    new_lang = LANGUAGES[chosen]
-    if new_lang != lang:
-        st.session_state.lang = new_lang
-        st.session_state.store.set_preferences({"lang": new_lang})
-        st.rerun()
-    return new_lang
-
-
-SHARED_CSS = """
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
-.block-container { max-width: 1200px; padding-top: 3.5rem; }
-.stat-card {
-    background: white; border: 1px solid #e2e8f0; border-radius: 12px;
-    padding: 1rem; text-align: center; min-height: 140px;
-    display: flex; flex-direction: column; justify-content: center;
-}
-.stat-value { font-size: clamp(1.3rem, 3vw, 1.8rem); font-weight: 700; color: #2b6cb0; }
-.stat-label { font-size: 0.78rem; color: #718096; margin-top: 0.3rem; }
-.product-img {
-    height: 170px; background: white; border-radius: 10px; margin-bottom: 0.6rem;
-    display: flex; align-items: center; justify-content: center; overflow: hidden;
-    color: #718096; font-size: 0.8rem; text-align: center;
-}
-.product-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.product-badges { min-height: 1.6rem; }
-.badge {
-    display: inline-block; padding: 1px 8px; border-radius: 8px; margin-inline-end: 4px;
-    font-size: 0.72rem; font-weight: 600; background: #ebf4ff; color: #1a365d;
-}
-.badge-rank { background: #2b6cb0; color: white; }
-.product-name {
-    font-weight: 600; line-height: 1.3; height: 2.6em; margin: 0.3rem 0;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-.product-price { font-size: 1.25rem; font-weight: 700; }
-.product-meta { font-size: 0.8rem; opacity: 0.75; min-height: 1.3em; }
-footer { visibility: hidden; }
-section[data-testid="stSidebar"] > div {
-    background: linear-gradient(180deg, #f7fafc 0%, #edf2f7 100%);
-}
-@media (max-width: 768px) {
-    .block-container { padding: 3.5rem 0.8rem 1rem !important; }
-}
-</style>
-"""
-
-
-def apply_rtl(lang: str):
-    """Add RTL CSS for Arabic."""
-    import streamlit as st
-
-    if lang == "ar":
-        st.markdown(
-            '<style>.block-container,[data-testid="stDialog"]{direction:rtl;text-align:right;}</style>',
-            unsafe_allow_html=True,
-        )

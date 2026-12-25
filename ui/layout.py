@@ -1,0 +1,98 @@
+"""Page frame shared by the whole app: session, styles, language, navigation and footer."""
+
+from html import escape
+from pathlib import Path
+
+import streamlit as st
+
+from tools.memory_store import MemoryStore
+from ui.translations import LANGUAGES, t
+
+UI_DIR = Path(__file__).resolve().parent
+REPOSITORY = "https://github.com/SlemaImen/smartbuy-ai"
+
+PAGES = {
+    "discover": ("0_Decouvrir.py", "nav_discover", ":material/travel_explore:"),
+    "assistant": ("1_Assistant_AI.py", "nav_assistant", ":material/auto_awesome:"),
+    "compare": ("2_Comparaison.py", "nav_compare", ":material/compare_arrows:"),
+    "favorites": ("4_Favoris.py", "favorites", ":material/favorite:"),
+    "preferences": ("3_Preferences.py", "preferences", ":material/tune:"),
+}
+
+
+def init_session() -> str:
+    """Create the shared session state on first use and return the active language."""
+    if "store" not in st.session_state:
+        st.session_state.store = MemoryStore()
+        st.session_state.lang = st.session_state.store.preferences().get("lang", "fr")
+    st.session_state.setdefault("current_result", None)
+    st.session_state.setdefault("compare", {})
+    return st.session_state.lang
+
+
+def apply_styles(lang: str) -> None:
+    st.html(UI_DIR / "styles.css")
+    if lang == "ar":
+        st.html(
+            '<style>[data-testid="stMainBlockContainer"], [data-testid="stDialog"]'
+            "{direction: rtl; text-align: right;}"
+            '[data-testid="stMain"] :is([data-testid="stElementContainer"], [data-testid="stMarkdown"], '
+            '[data-testid="stCaptionContainer"]), [data-testid="stDialog"] [data-testid="stMarkdown"]'
+            "{text-align: right;}</style>"
+        )
+
+
+def _change_language() -> None:
+    lang = LANGUAGES[st.session_state.language_choice]
+    st.session_state.lang = lang
+    st.session_state.store.set_preferences({"lang": lang})
+
+
+def language_selector(lang: str) -> None:
+    with st.container(key="language"):
+        st.selectbox(
+            "Language", list(LANGUAGES), index=list(LANGUAGES.values()).index(lang),
+            key="language_choice", on_change=_change_language, label_visibility="collapsed",
+        )
+
+
+def navigation(lang: str):
+    count = len(st.session_state.compare)
+    pages = {}
+    for name, (file, label, icon) in PAGES.items():
+        title = t(label, lang) + (f" ({count})" if name == "compare" and count else "")
+        pages[name] = st.Page(UI_DIR / "views" / file, title=title, icon=icon, default=name == "discover")
+    st.session_state.pages = pages
+    st.logo(UI_DIR / "logo.svg", size="large")
+    return st.navigation(list(pages.values()), position="top")
+
+
+def go_to(name: str) -> None:
+    st.switch_page(st.session_state.pages[name])
+
+
+def page_title(title: str, subtitle: str = "") -> None:
+    st.markdown(
+        f'<div class="page-title"><h1>{escape(title)}</h1><p>{escape(subtitle)}</p></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def empty_state(title: str, text: str = "", icon: str = "search") -> None:
+    with st.container(border=True, key=f"empty-{icon}", horizontal_alignment="center"):
+        st.markdown(f"# :material/{icon}:")
+        st.markdown(
+            f'<div class="empty"><strong>{escape(title)}</strong><p>{escape(text)}</p></div>',
+            unsafe_allow_html=True,
+        )
+
+
+def footer(lang: str) -> None:
+    st.markdown(
+        '<div class="site-footer">'
+        f'<div><strong>SmartBuy AI</strong>{escape(t("app_desc", lang))}</div>'
+        f'<div><strong>{escape(t("footer_buying", lang))}</strong>{escape(t("no_purchase", lang))}</div>'
+        f'<div><strong>{escape(t("footer_project", lang))}</strong>{escape(t("footer_sources", lang))} '
+        f'<a href="{REPOSITORY}" target="_blank" rel="noopener">GitHub</a></div></div>',
+        unsafe_allow_html=True,
+    )

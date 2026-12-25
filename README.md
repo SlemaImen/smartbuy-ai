@@ -32,14 +32,21 @@ smartbuy-ai/
 │   ├── test_rules.py               # Rule-Based Agent tests
 │   ├── test_goal_agent.py          # Goal-Based Agent tests
 │   ├── test_scoring.py             # Utility-Based Agent tests
+│   ├── test_ui_pages.py            # Interface tests (all pages, 4 languages)
 │   └── test_normalizer.py          # Normalizer tests
-├── ui/
-│   ├── streamlit_app.py            # Dashboard / home page
-│   ├── components.py               # Product cards, details, comparison
+├── .streamlit/config.toml          # Theme: colors, font, corners
+├── ui/                             # Presentation only, no scoring logic
+│   ├── streamlit_app.py            # Entry point: navigation and page frame
+│   ├── layout.py                   # Session, navigation, language, titles, empty states, footer
+│   ├── search.py                   # Search form, filters and sorting
+│   ├── components.py               # Product cards, score, details, comparison table
+│   ├── explanations.py             # "Why this product?" from the agents' scores
+│   ├── styles.css                  # Design system and responsive rules
 │   ├── translations.py             # i18n: FR, EN, AR, DE
-│   └── pages/
+│   └── views/
+│       ├── 0_Decouvrir.py          # Home: search, filters, ranked results
 │       ├── 1_Assistant_AI.py       # Chat with product cards and analysis
-│       ├── 2_Comparaison.py        # Side-by-side comparison
+│       ├── 2_Comparaison.py        # Side-by-side comparison (2 to 4 products)
 │       ├── 3_Preferences.py        # Country, criteria weights, memory
 │       └── 4_Favoris.py            # Saved products
 ├── data/smartbuy.db                # Local memory, created on first run (not in git)
@@ -92,10 +99,10 @@ pytest tests/ -v
 ### 4. Use it
 
 1. Open **http://localhost:8501** in your browser
-2. Describe what you need, in French, English, German or Arabic, for example:
-   > *Je cherche un ordinateur portable pour programmer, 16 Go de RAM, max 1000 euros.*
-3. Refine by talking: "moins cher", "plutôt Lenovo", "compare le 1 et le 3"
-4. Open **Details** for specs, reviews and other sellers, or click the heart to save a product
+2. On **Discover**, describe what you need in French, English, German or Arabic, and add filters if you like (budget, condition, brand, RAM, storage, country)
+3. Read **Why this product?** on each card, sort the results, and click **Compare** on 2 to 4 products
+4. Open **Assistant** to refine by talking: "moins cher", "plutôt Lenovo", "compare le 1 et le 3"
+5. Open **Details** for specs, reviews and other sellers, or click the heart to save a product
 
 The connector uses the `google_shopping` engine and maps its `shopping_results` into the project product model. Results are live retailer offers surfaced by Google Shopping; they are not generated from a local product catalog. If the key is missing, SerpApi fails, or no usable offers are found, the app returns a clear message and does not use local demo products. Seller names and links are shown with results.
 
@@ -170,6 +177,14 @@ What the user says in a message wins over saved preferences, which win over the 
 - One search uses one SerpApi request; opening the details of a product uses one more, once per session.
 - Claude usage is billed to your Anthropic account. Messages, saved notes and search results are sent to Anthropic, and Claude Opus 5.6 requires 30-day data retention. Search terms are sent to SerpApi.
 - Favorites, history and preferences stay in `data/smartbuy.db`. The app has a single local profile: do not host it for several users as is. **Preferences > Memory** erases everything.
+
+### Interface
+
+- Green marks actions, violet marks what the AI produced (score, explanation), amber marks ratings.
+- A filter wins over the text of the search, which wins over saved preferences.
+- Sorting only changes the display order: ranks and scores stay those of the agents. Scores compare products of the same search only.
+- The grid shows 3 columns on desktop, 2 on tablet and 1 on phones.
+- Pages live in `ui/views/`, not `ui/pages/`: Streamlit would load a `pages/` folder on its own and bypass the navigation bar.
 
 ### Translation (i18n)
 

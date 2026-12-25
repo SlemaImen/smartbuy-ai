@@ -10,27 +10,15 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from agents.shopping_assistant import ConversationState, ShoppingAssistant
-from ui.components import (
-    CRITERIA, comparison_view, details_view, localize_reason, plain, product_grid,
-)
-from ui.translations import SHARED_CSS, apply_rtl, init_session, lang_selector, t
+from ui.components import comparison_view, details_view, plain, product_grid, rejected_list
+from ui.explanations import CRITERIA
+from ui.layout import init_session, page_title
+from ui.translations import EXAMPLES, STEP_LABELS, t
 
 CARDS_SHOWN = 3
-EXAMPLES = {
-    "fr": ["Laptop pour programmer, 16 Go RAM, max 1000 euros", "Smartphone pas cher, bonne batterie, max 400 euros", "Casque bluetooth pour le train"],
-    "en": ["Laptop for programming, 16GB RAM, max 1000 EUR", "Cheap smartphone with good battery, max 400 EUR", "Bluetooth headphones for the train"],
-    "ar": ["حاسوب محمول للبرمجة، 16 جيجا رام، أقصى 1000 يورو", "هاتف ذكي رخيص مع بطارية جيدة، أقصى 400 يورو", "سماعات bluetooth للقطار"],
-    "de": ["Laptop zum Programmieren, 16GB RAM, max 1000 EUR", "Günstiges Smartphone mit gutem Akku, max 400 EUR", "Bluetooth Kopfhörer für den Zug"],
-}
-STEP_LABELS = {
-    "thinking": "step_thinking", "analyze": "progress_analyze", "search": "progress_search",
-    "filter": "progress_filter", "scoring": "progress_scoring", "details": "step_details",
-}
+AVATARS = {"user": ":material/person:", "assistant": ":material/auto_awesome:"}
 
-st.set_page_config(page_title="Assistant AI — SmartBuy", page_icon="🤖", layout="wide")
 lang = init_session()
-st.markdown(SHARED_CSS, unsafe_allow_html=True)
-apply_rtl(lang)
 
 
 def reset_chat() -> None:
@@ -55,14 +43,9 @@ def suggestions(result: dict) -> list[str]:
 
 
 def chips(labels: list[str], key: str) -> None:
-    for i, (column, label) in enumerate(zip(st.columns(len(labels)), labels)):
-        column.button(label, key=f"{key}_{i}", on_click=ask, args=(label,), width="stretch")
-
-
-def rejected_list(result: dict) -> None:
-    for r in result["rejected"]:
-        reasons = "; ".join(localize_reason(reason, lang) for reason in r["reasons"])
-        st.markdown(f"**{plain(r['name'][:70])}** · {plain(reasons)}")
+    with st.container(horizontal=True, gap="small", key=f"chips-{key}"):
+        for i, label in enumerate(labels):
+            st.button(label, key=f"{key}_{i}", on_click=ask, args=(label,))
 
 
 def analysis(result: dict) -> None:
@@ -87,7 +70,7 @@ def analysis(result: dict) -> None:
             st.markdown(f"**{t('multi_criteria_profile', lang)}**")
             known = [c for c in CRITERIA if any(c not in p.get("unknown_criteria", []) for p in products[:3])]
             bars = go.Figure()
-            for p, color in zip(products[:3], ("#2b6cb0", "#d69e2e", "#38a169")):
+            for p, color in zip(products[:3], ("#6D4AFF", "#0F5C4D", "#C98A2B")):
                 bars.add_trace(go.Bar(
                     x=[t(c, lang) for c in known],
                     y=[None if c in p.get("unknown_criteria", []) else p["breakdown"][c] for c in known],
@@ -95,7 +78,7 @@ def analysis(result: dict) -> None:
                 ))
             bars.update_layout(
                 barmode="group", yaxis={"range": [0, 100]}, height=340,
-                margin={"l": 40, "r": 20, "t": 20, "b": 40}, paper_bgcolor="rgba(0,0,0,0)",
+                margin={"l": 40, "r": 20, "t": 20, "b": 40}, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
             )
             st.plotly_chart(bars, key="profile")
         with right:
@@ -103,23 +86,23 @@ def analysis(result: dict) -> None:
             scatter = go.Figure(go.Scatter(
                 x=[p["total_price"] for p in products], y=[p["score"] for p in products],
                 mode="markers+text", text=[f"#{p['rank']}" for p in products],
-                textposition="top center", marker={"size": 11, "color": "#2b6cb0"},
+                textposition="top center", marker={"size": 11, "color": "#6D4AFF"},
             ))
             scatter.update_layout(
                 xaxis_title=f"{t('price', lang)} (EUR)", yaxis_title=t("score", lang), height=340,
-                margin={"l": 40, "r": 20, "t": 20, "b": 40}, paper_bgcolor="rgba(0,0,0,0)",
+                margin={"l": 40, "r": 20, "t": 20, "b": 40}, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
             )
             st.plotly_chart(scatter, key="scatter")
     with rejected_tab:
         if not result["rejected"]:
             st.success(t("all_eligible", lang))
-        rejected_list(result)
+        rejected_list(result, lang)
 
 
 def render_reply(entry: dict, index: int, is_last: bool) -> None:
     reply = entry["reply"]
     if reply.offline_reason:
-        st.caption(f"ℹ️ {t('offline_' + reply.offline_reason, lang)}")
+        st.caption(f":material/info: {t('offline_' + reply.offline_reason, lang)}")
     if reply.text:
         st.markdown(reply.text)
     if reply.comparison:
@@ -140,11 +123,11 @@ def render_reply(entry: dict, index: int, is_last: bool) -> None:
         return
     if reply.result and not reply.products and reply.result["rejected"]:
         with st.expander(t("rejected_products", lang)):
-            rejected_list(reply.result)
+            rejected_list(reply.result, lang)
     result = st.session_state.chat_state.result
     if result and result["recommendations"]:
         if reply.products:
-            with st.expander(f"📊 {t('analysis', lang)}"):
+            with st.expander(t("analysis", lang), icon=":material/monitoring:"):
                 analysis(result)
         chips(suggestions(result), f"sug_{index}")
 
@@ -156,19 +139,18 @@ log: list[dict] = st.session_state.chat_log
 # Details opened from a card and those fetched by the assistant share one cache.
 state.details = st.session_state.setdefault("details_cache", {})
 
-with st.sidebar:
-    lang = lang_selector("lang_assist")
-    st.button(f"➕ {t('new_chat', lang)}", on_click=reset_chat, width="stretch")
-
-st.markdown(f"## 🤖 {t('assistant_title', lang)}")
+heading, action = st.columns([4, 1], vertical_alignment="center")
+with heading:
+    page_title(t("assistant_title", lang), t("assistant_subtitle", lang))
+action.button(t("new_chat", lang), icon=":material/add:", on_click=reset_chat, width="stretch")
 
 if not log and not st.session_state.get("pending_prompt"):
-    with st.chat_message("assistant"):
+    with st.chat_message("assistant", avatar=AVATARS["assistant"]):
         st.markdown(t("chat_welcome", lang))
         chips(EXAMPLES[lang], "example")
 
 for i, entry in enumerate(log):
-    with st.chat_message(entry["role"]):
+    with st.chat_message(entry["role"], avatar=AVATARS[entry["role"]]):
         if entry["role"] == "user":
             st.markdown(plain(entry["text"]))
         else:
@@ -179,9 +161,9 @@ typed = st.chat_input(t("chat_input", lang))
 prompt = typed or st.session_state.pop("pending_prompt", None)
 if prompt:
     log.append({"role": "user", "text": prompt})
-    with st.chat_message("user"):
+    with st.chat_message("user", avatar=AVATARS["user"]):
         st.markdown(plain(prompt))
-    with st.chat_message("assistant"):
+    with st.chat_message("assistant", avatar=AVATARS["assistant"]):
         with st.status(t("step_thinking", lang)) as status:
             assistant = ShoppingAssistant(
                 st.session_state.store,
@@ -192,5 +174,3 @@ if prompt:
         st.session_state.current_result = reply.result
     log.append({"role": "assistant", "reply": reply})
     st.rerun()
-
-st.caption(t("no_purchase", lang))
