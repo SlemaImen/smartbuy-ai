@@ -1,31 +1,15 @@
-"""Step 1 — Extract structured criteria from a natural-language query.
+"""Extract structured criteria from a request with keywords (French, English, German, Arabic).
 
-Uses Claude when credentials are configured; falls back to keyword/regex
-extraction (French, English, German, Arabic) otherwise.
+Used when no language model is available. `ExtractedRequest` is also the schema a model fills in.
 """
 
-import logging
 import re
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from config.brands import find_brands
 from models.customer_request import CustomerRequest, HardConstraints, Priority
-from tools.llm_client import parse_structured
-
-logger = logging.getLogger(__name__)
-
-REQUEST_ANALYSIS_PROMPT = """\
-Extract purchase criteria from a shopping request. Use null (or an empty list) for \
-anything the user did not state; do not guess.
-
-- search_terms: 2 to 8 words for a Google Shopping search (product, brand, model, key \
-specs), in the language of the delivery country. Leave out budget, delivery and filler.
-- category: short English noun such as laptop, smartphone, headphones, tv.
-- max_budget: in EUR. Storage and RAM in GB (1 TB = 1024).
-- priorities: only criteria the user stressed (cheap = price, gaming = performance, \
-long battery life = battery)."""
 
 _CURRENCY = r"(?:€|euros?\b|eur\b|e\b|يورو)"
 _AMOUNT = r"(?<!\w)(\d{1,3}(?:[ .,\u00a0\u202f]\d{3})+|\d+(?:[.,]\d{1,2})?)"
@@ -82,20 +66,20 @@ _FILLER = (
 
 
 class ExtractedRequest(BaseModel):
-    """Schema Claude fills in."""
+    """Complete purchase criteria. Null or an empty list means not stated."""
 
-    search_terms: str
-    category: str
-    max_budget: float | None
-    min_ram_gb: int | None
-    min_storage_gb: int | None
+    search_terms: str = Field(description="2 to 8 words for the shopping search (product, brand, model, key specs), in the language of the delivery country, without budget")
+    category: str = Field(description="Short English noun such as laptop, smartphone, headphones, tv")
+    max_budget: float | None = Field(description="Maximum total price in EUR")
+    min_ram_gb: int | None = Field(description="Minimum RAM in GB")
+    min_storage_gb: int | None = Field(description="Minimum storage in GB (1 TB = 1024)")
     storage_type: Literal["SSD", "HDD"] | None
     condition: Literal["new", "refurbished", "used"] | None
     delivery_country: Literal["BE", "FR", "NL", "DE"] | None
-    use_case: str | None
-    brands: list[str]
-    excluded_brands: list[str]
-    priorities: list[Priority]
+    use_case: str | None = Field(description="Intended use, e.g. programming")
+    brands: list[str] = Field(description="Accepted brands; empty means any")
+    excluded_brands: list[str] = Field(description="Brands the person refuses")
+    priorities: list[Priority] = Field(description="Only criteria the person stressed: cheap = price, gaming = performance")
 
     def to_request(self, raw_query: str) -> CustomerRequest:
         constraint_fields = set(HardConstraints.model_fields)
@@ -123,14 +107,6 @@ def parse_amount(value: str) -> float:
 
 class RequestAnalyzer:
     """Parses a user query into a validated CustomerRequest."""
-
-    def analyze(self, raw_query: str) -> CustomerRequest:
-        extracted = parse_structured(REQUEST_ANALYSIS_PROMPT, raw_query, ExtractedRequest)
-        if extracted is not None:
-            logger.info("Request analyzed via Claude.")
-            return extracted.to_request(raw_query)
-        logger.info("Request analyzed via regex fallback.")
-        return self.analyze_offline(raw_query)
 
     def analyze_offline(self, raw_query: str) -> CustomerRequest:
         text = raw_query.lower().translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))

@@ -6,10 +6,10 @@ from urllib.parse import urlparse
 
 import streamlit as st
 
-from agents.product_research_agent import ProductResearchAgent
+from services.product_research_agent import ProductResearchAgent
 from tools.serpapi_google_shopping import SerpApiError
 from ui.explanations import CRITERIA, explain
-from ui.translations import t
+from config.translations import t
 
 MAX_COMPARED = 4
 REASON_MARKS = {"plus": "+", "minus": "−", "unknown": "?"}

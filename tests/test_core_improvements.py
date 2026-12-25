@@ -2,9 +2,10 @@
 
 import pytest
 
-from agents.request_analyzer import RequestAnalyzer
-from graph import shopping_workflow
-from graph.shopping_workflow import apply_preferences
+from services.request_analyzer import RequestAnalyzer
+from orchestration import shopping_workflow
+from services import product_search
+from orchestration.shopping_workflow import apply_preferences
 from models.customer_request import CustomerRequest
 from tests.fakes import OFFERS, fake_search
 from tools import serpapi_google_shopping as serpapi
@@ -69,13 +70,13 @@ def test_stressed_priority_weighs_more():
 
 def test_preferences_reach_the_search(monkeypatch):
     calls = []
-    monkeypatch.setattr(shopping_workflow, "search_google_shopping", fake_search(calls))
+    monkeypatch.setattr(product_search, "search_google_shopping", fake_search(calls))
     shopping_workflow.run_pipeline("smartphone", preferences={"country": "NL"})
     assert calls == [("smartphone", "NL")]
 
 
 def test_missing_data_is_neutral(monkeypatch):
-    monkeypatch.setattr(shopping_workflow, "search_google_shopping", fake_search())
+    monkeypatch.setattr(product_search, "search_google_shopping", fake_search())
     products = shopping_workflow.run_pipeline("smartphone")["recommendations"]
     assert all({"battery", "warranty"} <= set(p["unknown_criteria"]) for p in products)
     no_reviews = next(p for p in products if p["offer_id"] == "GS-c")

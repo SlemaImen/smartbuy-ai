@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import pytest
 from models.customer_request import CustomerRequest, HardConstraints, Preferences
 from models.product import NormalizedProduct
-from agents.rule_based_agent import RuleBasedAgent
+from services.rule_based_agent import RuleBasedAgent
 
 
 def _make_product(**overrides) -> NormalizedProduct:

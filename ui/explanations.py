@@ -2,7 +2,7 @@
 
 from typing import Any, Literal, NamedTuple
 
-from ui.translations import t
+from config.translations import t
 
 CRITERIA = ("price", "performance", "reviews", "battery", "warranty")
 HIGH, LOW = 75, 30

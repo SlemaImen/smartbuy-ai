@@ -9,11 +9,11 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from agents.shopping_assistant import ConversationState, ShoppingAssistant
+from orchestration.shopping_assistant import ConversationState, ShoppingAssistant
 from ui.components import comparison_view, details_view, plain, product_grid, rejected_list
 from ui.explanations import CRITERIA
 from ui.layout import init_session, page_title
-from ui.translations import EXAMPLES, STEP_LABELS, t
+from config.translations import EXAMPLES, STEP_LABELS, t
 
 CARDS_SHOWN = 3
 AVATARS = {"user": ":material/person:", "assistant": ":material/auto_awesome:"}
@@ -48,8 +48,10 @@ def chips(labels: list[str], key: str) -> None:
             st.button(label, key=f"{key}_{i}", on_click=ask, args=(label,))
 
 
-def analysis(result: dict) -> None:
+def analysis(result: dict, agents: list[str]) -> None:
     products = result["recommendations"]
+    if agents:
+        st.caption(f"{t('agents_used', lang)} : " + " → ".join(t(name, lang) for name in agents))
     table_tab, charts_tab, rejected_tab = st.tabs(
         [t("tab_table", lang), t("tab_charts", lang), f"{t('tab_rejected', lang)} ({len(result['rejected'])})"]
     )
@@ -128,7 +130,7 @@ def render_reply(entry: dict, index: int, is_last: bool) -> None:
     if result and result["recommendations"]:
         if reply.products:
             with st.expander(t("analysis", lang), icon=":material/monitoring:"):
-                analysis(result)
+                analysis(result, reply.agents)
         chips(suggestions(result), f"sug_{index}")
 
 

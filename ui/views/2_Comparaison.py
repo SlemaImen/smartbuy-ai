@@ -9,7 +9,7 @@ import streamlit as st
 
 from ui.components import MAX_COMPARED, comparison_view, plain
 from ui.layout import empty_state, go_to, init_session, page_title
-from ui.translations import t
+from config.translations import t
 
 lang = init_session()
 result = st.session_state.current_result

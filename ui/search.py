@@ -4,14 +4,13 @@ from typing import Any, Callable
 
 import streamlit as st
 
-from agents.request_analyzer import RequestAnalyzer
-from agents.shopping_assistant import ConversationState, Reply
+from orchestration.shopping_assistant import ConversationState, Reply
 from config.brands import BRANDS
 from config.settings import SUPPORTED_COUNTRIES
-from graph.shopping_workflow import run_pipeline
+from orchestration.shopping_workflow import run_pipeline, understand_request
 from models.customer_request import CustomerRequest
 from ui.components import size_label
-from ui.translations import t
+from config.translations import t
 
 LIMIT_FILTERS = {
     "max_budget": "filter_budget", "condition": "condition", "min_ram_gb": "filter_ram",
@@ -49,9 +48,9 @@ def apply_filters(request: CustomerRequest, filters: dict[str, Any]) -> Customer
 
 def run_search(query: str, filters: dict[str, Any], on_step: Callable[[str], None]) -> dict[str, Any]:
     store = st.session_state.store
-    on_step("analyze")
-    request = apply_filters(RequestAnalyzer().analyze(query), filters)
-    result = run_pipeline(query, request=request, preferences=store.preferences(), on_step=on_step)
+    preferences = store.preferences()
+    request = apply_filters(understand_request(query, preferences, on_step), filters)
+    result = run_pipeline(query, request=request, preferences=preferences, on_step=on_step)
     if result["recommendations"]:
         store.add_search(query, result)
     return result

@@ -6,38 +6,44 @@ import anthropic
 import httpx2
 import pytest
 
-from agents import product_research_agent
-from agents.shopping_assistant import MAX_TURNS, ConversationState, ShoppingAssistant
-from graph import shopping_workflow
+from orchestration.shopping_assistant import ConversationState, ShoppingAssistant
+from services import product_research_agent, product_search
 from tests.fakes import fake_search
 from tools import llm_client
 from tools.memory_store import MemoryStore
 
-CRITERIA = {
-    "search_terms": "smartphone", "category": "smartphone", "max_budget": 700, "min_ram_gb": None,
-    "min_storage_gb": None, "storage_type": None, "condition": None, "delivery_country": None,
-    "use_case": None, "brands": [], "excluded_brands": [], "priorities": [],
-}
+SEARCH = ["preference_agent", "search_agent", "filtering_agent", "evaluation_agent", "recommendation_agent"]
 
 
-def say(text, stop="end_turn"):
-    return {"content": [{"type": "text", "text": text}], "stop_reason": stop}
-
-
-def call(name, **args):
+def answer(**values):
     return {
         "content": [
             {"type": "thinking", "thinking": "", "signature": "sig"},
-            {"type": "tool_use", "id": f"toolu_{name}", "name": name, "input": args},
+            {"type": "tool_use", "id": "toolu_1", "name": "final_answer", "input": values},
         ],
         "stop_reason": "tool_use",
     }
 
 
+def plan(*agents, **values):
+    return answer(**{
+        "agents": list(agents), "ranks": [], "question": None, "options": [], "answer": None,
+        "favorite_rank": None, "delivery_country": None, "note": None, **values,
+    })
+
+
+def criteria(**values):
+    return answer(**{
+        "search_terms": "smartphone", "category": "smartphone", "max_budget": 700, "min_ram_gb": None,
+        "min_storage_gb": None, "storage_type": None, "condition": None, "delivery_country": None,
+        "use_case": None, "brands": [], "excluded_brands": [], "priorities": [], **values,
+    })
+
+
 @pytest.fixture
 def searches(monkeypatch):
     calls = []
-    monkeypatch.setattr(shopping_workflow, "search_google_shopping", fake_search(calls))
+    monkeypatch.setattr(product_search, "search_google_shopping", fake_search(calls))
     return calls
 
 
@@ -69,93 +75,99 @@ def assistant():
     return ShoppingAssistant(MemoryStore())
 
 
-def last_tool_result(request):
-    return request["messages"][-1]["content"][0]
-
-
 def test_search_then_answer(claude, searches, assistant):
     queue, requests = claude
-    queue += [call("search_products", **CRITERIA), say("Je prends le #1.")]
-    state = ConversationState()
-    reply = assistant.respond("un smartphone à 700 euros max", state)
+    queue += [plan(*SEARCH), criteria(), answer(text="Je prends le #1.")]
+    reply = assistant.respond("un smartphone à 700 euros max", ConversationState())
 
-    assert reply.text == "Je prends le #1."
-    assert [p["offer_id"] for p in reply.products] and all(p["total_price"] <= 700 for p in reply.products)
-    assert len(searches) == 1
-    assert requests[0]["fallbacks"] == "default" and all(t["strict"] for t in requests[0]["tools"])
-    # The assistant turn goes back unchanged, thinking signature included.
-    assert requests[1]["messages"][1]["content"][0]["signature"] == "sig"
-    assert json.loads(last_tool_result(requests[1])["content"])["total_eligible"] == len(reply.products)
+    assert reply.text == "Je prends le #1." and reply.agents == SEARCH and reply.offline_reason is None
+    assert reply.products and all(p["total_price"] <= 700 for p in reply.products)
+    # Three model calls for five agents: filtering and scoring cost none.
+    assert len(searches) == 1 and len(requests) == 3
+    for request in requests:
+        tool = request["tools"][-1]
+        assert request["fallbacks"] == "default" and request["tool_choice"]["type"] == "auto"
+        assert tool["strict"] and set(tool["input_schema"]["required"]) == set(tool["input_schema"]["properties"])
+        assert "nullable" not in json.dumps(request["tools"])
 
 
-def test_history_is_append_only_across_turns(claude, searches, assistant):
+def test_follow_up_sends_the_conversation_and_the_current_criteria(claude, searches, assistant):
     queue, requests = claude
-    queue += [call("search_products", **CRITERIA), say("ok"),
-              call("search_products", **{**CRITERIA, "max_budget": 200}), say("moins cher")]
+    queue += [plan(*SEARCH), criteria(), answer(text="Voici."),
+              plan(*SEARCH), criteria(max_budget=200), answer(text="Moins cher.")]
     state = ConversationState()
     assistant.respond("un smartphone", state)
     reply = assistant.respond("moins cher", state)
-    assert all(p["total_price"] <= 200 for p in reply.products)
-    for earlier, later in zip(requests, requests[1:]):
-        assert later["messages"][:len(earlier["messages"])] == earlier["messages"]
-        assert later["system"] == earlier["system"]
+    assert reply.products and all(p["total_price"] <= 200 for p in reply.products)
+    sent = json.dumps(requests[4]["messages"], ensure_ascii=False)
+    assert "un smartphone" in sent and "current_criteria" in sent and "700" in sent
 
 
 def test_clarification_ends_turn_and_is_not_repeated(claude, searches, assistant):
     queue, requests = claude
-    question = call("ask_clarification", question="Budget ?", options=["300 €", "600 €"])
-    queue += [question, question, call("search_products", **CRITERIA), say("voilà")]
+    question = plan(question="Budget ?", options=["300 €", "600 €"])
+    queue += [question, question, criteria(), answer(text="voilà")]
     state = ConversationState()
     first = assistant.respond("un smartphone", state)
     assert first.text == "Budget ?" and first.options == ["300 €", "600 €"] and not searches
 
     second = assistant.respond("peu importe", state)
-    assert last_tool_result(requests[2])["is_error"] is True
-    assert second.text == "voilà" and len(searches) == 1
+    assert second.text == "voilà" and len(searches) == 1 and not second.options
 
 
-def test_tool_error_goes_back_to_claude(claude, searches, assistant):
+def test_unknown_rank_is_sent_back_to_the_model(claude, searches, assistant):
     queue, requests = claude
-    queue += [call("save_favorite", rank=9), say("Ce produit n'existe pas.")]
+    queue += [plan(favorite_rank=9), plan(answer="Ce produit n'existe pas.")]
     reply = assistant.respond("garde le 9", ConversationState())
-    assert last_tool_result(requests[1])["is_error"] is True
-    assert reply.text and assistant.store.favorites() == []
+    assert "no product #9" in json.dumps(requests[1]["messages"])
+    assert reply.text == "Ce produit n'existe pas." and assistant.store.favorites() == []
 
 
 def test_favorite_and_note_are_saved(claude, searches, assistant):
     queue, requests = claude
-    queue += [call("search_products", **CRITERIA), call("save_favorite", rank=1),
-              call("remember_preference", delivery_country="FR", note="préfère Samsung"), say("noté"), say("ok")]
+    queue += [plan(*SEARCH, favorite_rank=1, delivery_country="FR", note="préfère Samsung"),
+              criteria(), answer(text="noté"), plan(answer="Avec plaisir.")]
     state = ConversationState()
-    assistant.respond("trouve et garde le premier", state)
-    assert len(assistant.store.favorites()) == 1
+    reply = assistant.respond("trouve et garde le premier", state)
+    assert [p["offer_id"] for p in assistant.store.favorites()] == [reply.products[0]["offer_id"]]
     assert assistant.store.preferences() == {"country": "FR", "notes": ["préfère Samsung"]}
-    assistant.respond("merci", state)
-    assert "préfère Samsung" in requests[-1]["messages"][-1]["content"][0]["text"]
+    # The country just remembered already applies to this search.
+    assert searches == [("smartphone", "FR")]
+    assert assistant.respond("merci", state).text == "Avec plaisir."
+    assert "préfère Samsung" in json.dumps(requests[-1]["messages"], ensure_ascii=False)
 
 
-def test_turn_limit(claude, searches, assistant):
+@pytest.mark.parametrize("bad", ["Le #42 est parfait.", "Le #1 coûte 12,34 €."])
+def test_invented_product_or_price_is_never_shown(claude, searches, assistant, bad):
     queue, requests = claude
-    queue += [call("search_products", **CRITERIA)] * (MAX_TURNS + 2)
-    reply = assistant.respond("smartphone", ConversationState())
-    assert len(requests) == MAX_TURNS and reply.products and reply.text
+    queue += [plan(*SEARCH), criteria(), answer(text=bad), answer(text=bad)]
+    reply = assistant.respond("smartphone 700 euros", ConversationState())
+    assert reply.products and reply.text and bad not in reply.text and len(requests) == 4
 
 
-def test_refusal_leaves_a_usable_history(claude, searches, assistant):
+def test_plain_text_instead_of_a_tool_call_is_retried(claude, searches, assistant):
     queue, _ = claude
-    queue += [say("", stop="refusal")]
-    state = ConversationState()
-    reply = assistant.respond("...", state)
-    assert reply.text and state.messages == []
+    queue += [{"content": [{"type": "text", "text": "Bonjour"}], "stop_reason": "end_turn"},
+              plan(answer="Bonjour !")]
+    assert assistant.respond("bonjour", ConversationState()).text == "Bonjour !"
+
+
+def test_refusal_gives_a_polite_answer(claude, searches, assistant):
+    queue, _ = claude
+    queue += [{"content": [], "stop_reason": "refusal"}]
+    reply = assistant.respond("...", ConversationState())
+    assert reply.text and not reply.products and not searches and reply.offline_reason is None
 
 
 @pytest.mark.parametrize(("status", "reason"), [(401, "auth"), (429, "rate_limit"), (500, "api_error")])
-def test_api_failure_falls_back_to_keywords(claude, searches, assistant, status, reason):
-    queue, _ = claude
-    queue += [status]
-    state = ConversationState()
-    reply = assistant.respond("smartphone max 700 euros", state)
-    assert reply.offline_reason == reason and reply.products and state.messages == []
+@pytest.mark.parametrize("step", [0, 1, 2])
+def test_api_failure_at_any_step_falls_back_to_keywords(claude, searches, assistant, status, reason, step):
+    queue, requests = claude
+    queue += [plan(*SEARCH), criteria()][:step] + [status]
+    reply = assistant.respond("smartphone max 700 euros", ConversationState())
+    assert reply.offline_reason == reason and reply.products and reply.text
+    # After a failure, no other call is attempted in the same turn.
+    assert len(requests) == step + 1
 
 
 # ── Keyword mode ────────────────────────────────────────────────────────

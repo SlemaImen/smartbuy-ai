@@ -7,13 +7,14 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from tests.fakes import fake_search
-from graph import shopping_workflow
+from orchestration import shopping_workflow
+from services import product_search
 from tools.memory_store import MemoryStore
 from ui.components import card_html, comparison_html, plain, safe_url
 from ui.explanations import explain
 from ui.search import apply_filters, sort_products
-from agents.request_analyzer import RequestAnalyzer
-from ui.translations import LANGUAGES, T, t
+from services.request_analyzer import RequestAnalyzer
+from config.translations import LANGUAGES, T, t
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = [f"views/{p.name}" for p in sorted((ROOT / "ui/views").glob("*.py"))]
@@ -31,7 +32,7 @@ def open_page(page="views/0_Decouvrir.py", **session):
 
 @pytest.fixture(autouse=True)
 def offers(monkeypatch):
-    monkeypatch.setattr(shopping_workflow, "search_google_shopping", fake_search())
+    monkeypatch.setattr(product_search, "search_google_shopping", fake_search())
 
 
 def _result():
@@ -61,6 +62,7 @@ def test_conversation_in_each_language(lang):
     next(b for b in app.button if b.label == "1000 €").click().run()
     assert not app.exception
     assert any("product-img" in m.value for m in app.markdown)
+    assert any(c.value.startswith(t("agents_used", lang)) and t("search_agent", lang) in c.value for c in app.caption)
 
     for label in ("sug_cheaper", "sug_reviews", "sug_compare"):
         next(b for b in app.button if b.label == t(label, lang)).click().run()

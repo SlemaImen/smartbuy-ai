@@ -620,34 +620,34 @@ T = {
         "de": "Keine Angebote gefunden. Versuchen Sie andere Begriffe.",
     },
     "offline_no_credentials": {
-        "fr": "Mode simplifié : je comprends des mots-clés, pas les phrases complexes. Ajoutez ANTHROPIC_API_KEY dans .env pour activer Claude.",
-        "en": "Simplified mode: I understand keywords, not complex sentences. Add ANTHROPIC_API_KEY to .env to enable Claude.",
-        "ar": "الوضع المبسط: أفهم الكلمات المفتاحية فقط. أضف ANTHROPIC_API_KEY إلى .env لتفعيل Claude.",
-        "de": "Einfacher Modus: Ich verstehe Stichwörter, keine komplexen Sätze. ANTHROPIC_API_KEY in .env aktiviert Claude.",
+        "fr": "Mode simplifié : je comprends des mots-clés, pas les phrases complexes. Ajoutez ANTHROPIC_API_KEY ou OPENAI_API_KEY dans .env pour activer l'IA.",
+        "en": "Simplified mode: I understand keywords, not complex sentences. Add ANTHROPIC_API_KEY or OPENAI_API_KEY to .env to enable the AI.",
+        "ar": "الوضع المبسط: أفهم الكلمات المفتاحية فقط. أضف ANTHROPIC_API_KEY أو OPENAI_API_KEY إلى .env لتفعيل الذكاء الاصطناعي.",
+        "de": "Einfacher Modus: Ich verstehe Stichwörter, keine komplexen Sätze. ANTHROPIC_API_KEY oder OPENAI_API_KEY in .env aktiviert die KI.",
     },
     "offline_auth": {
-        "fr": "Claude a refusé la clé API. Réponse en mode simplifié ; vérifiez ANTHROPIC_API_KEY.",
-        "en": "Claude rejected the API key. Simplified answer; check ANTHROPIC_API_KEY.",
-        "ar": "رفض Claude مفتاح API. إجابة مبسطة؛ تحقق من ANTHROPIC_API_KEY.",
-        "de": "Claude hat den API-Schlüssel abgelehnt. Einfache Antwort; prüfen Sie ANTHROPIC_API_KEY.",
+        "fr": "Le service d'IA a refusé la clé API. Réponse en mode simplifié ; vérifiez la clé dans .env.",
+        "en": "The AI service rejected the API key. Simplified answer; check the key in .env.",
+        "ar": "رفضت خدمة الذكاء الاصطناعي مفتاح API. إجابة مبسطة؛ تحقق من المفتاح في .env.",
+        "de": "Der KI-Dienst hat den API-Schlüssel abgelehnt. Einfache Antwort; prüfen Sie den Schlüssel in .env.",
     },
     "offline_rate_limit": {
-        "fr": "Limite d'utilisation de Claude atteinte. Réponse en mode simplifié.",
-        "en": "Claude usage limit reached. Simplified answer.",
-        "ar": "تم بلوغ حد استخدام Claude. إجابة مبسطة.",
-        "de": "Claude-Nutzungslimit erreicht. Einfache Antwort.",
+        "fr": "Limite d'utilisation de l'IA atteinte. Réponse en mode simplifié.",
+        "en": "AI usage limit reached. Simplified answer.",
+        "ar": "تم بلوغ حد استخدام الذكاء الاصطناعي. إجابة مبسطة.",
+        "de": "KI-Nutzungslimit erreicht. Einfache Antwort.",
     },
     "offline_connection": {
-        "fr": "Claude est injoignable. Réponse en mode simplifié.",
-        "en": "Claude cannot be reached. Simplified answer.",
-        "ar": "تعذر الوصول إلى Claude. إجابة مبسطة.",
-        "de": "Claude ist nicht erreichbar. Einfache Antwort.",
+        "fr": "Le service d'IA est injoignable. Réponse en mode simplifié.",
+        "en": "The AI service cannot be reached. Simplified answer.",
+        "ar": "تعذر الوصول إلى خدمة الذكاء الاصطناعي. إجابة مبسطة.",
+        "de": "Der KI-Dienst ist nicht erreichbar. Einfache Antwort.",
     },
     "offline_api_error": {
-        "fr": "Claude a rencontré une erreur. Réponse en mode simplifié.",
-        "en": "Claude ran into an error. Simplified answer.",
-        "ar": "واجه Claude خطأ. إجابة مبسطة.",
-        "de": "Bei Claude ist ein Fehler aufgetreten. Einfache Antwort.",
+        "fr": "Le service d'IA a rencontré une erreur. Réponse en mode simplifié.",
+        "en": "The AI service ran into an error. Simplified answer.",
+        "ar": "واجهت خدمة الذكاء الاصطناعي خطأ. إجابة مبسطة.",
+        "de": "Beim KI-Dienst ist ein Fehler aufgetreten. Einfache Antwort.",
     },
     "details": {
         "fr": "Détails",
@@ -1231,6 +1231,84 @@ T = {
         "ar": "TB",
         "de": "TB",
     },
+    "chat_done": {
+        "fr": "C'est noté.",
+        "en": "Noted.",
+        "ar": "تم الحفظ.",
+        "de": "Notiert.",
+    },
+    "chat_agent_error": {
+        "fr": "Une étape a échoué. Réessayez dans un instant.",
+        "en": "A step failed. Try again in a moment.",
+        "ar": "فشلت إحدى الخطوات. أعد المحاولة بعد قليل.",
+        "de": "Ein Schritt ist fehlgeschlagen. Versuchen Sie es gleich noch einmal.",
+    },
+    "progress_compare": {
+        "fr": "Comparaison des produits...",
+        "en": "Comparing products...",
+        "ar": "جاري مقارنة المنتجات...",
+        "de": "Produkte werden verglichen...",
+    },
+    "progress_recommend": {
+        "fr": "Rédaction de la recommandation...",
+        "en": "Writing the recommendation...",
+        "ar": "جاري إعداد التوصية...",
+        "de": "Empfehlung wird erstellt...",
+    },
+    "pos_Best value for money": {
+        "fr": "Meilleur rapport qualité-prix",
+        "en": "Best value for money",
+        "ar": "أفضل قيمة مقابل السعر",
+        "de": "Bestes Preis-Leistungs-Verhältnis",
+    },
+    "agents_used": {
+        "fr": "Agents sollicités",
+        "en": "Agents involved",
+        "ar": "الوكلاء المستخدمون",
+        "de": "Beteiligte Agenten",
+    },
+    "preference_agent": {
+        "fr": "Préférences",
+        "en": "Preferences",
+        "ar": "التفضيلات",
+        "de": "Präferenzen",
+    },
+    "search_agent": {
+        "fr": "Recherche",
+        "en": "Search",
+        "ar": "البحث",
+        "de": "Suche",
+    },
+    "filtering_agent": {
+        "fr": "Filtrage",
+        "en": "Filtering",
+        "ar": "التصفية",
+        "de": "Filterung",
+    },
+    "evaluation_agent": {
+        "fr": "Évaluation",
+        "en": "Evaluation",
+        "ar": "التقييم",
+        "de": "Bewertung",
+    },
+    "comparison_agent": {
+        "fr": "Comparaison",
+        "en": "Comparison",
+        "ar": "المقارنة",
+        "de": "Vergleich",
+    },
+    "research_agent": {
+        "fr": "Détails et avis",
+        "en": "Details and reviews",
+        "ar": "التفاصيل والآراء",
+        "de": "Details und Bewertungen",
+    },
+    "recommendation_agent": {
+        "fr": "Recommandation",
+        "en": "Recommendation",
+        "ar": "التوصية",
+        "de": "Empfehlung",
+    },
 }
 
 EXAMPLES = {
@@ -1242,6 +1320,7 @@ EXAMPLES = {
 STEP_LABELS = {
     "thinking": "step_thinking", "analyze": "progress_analyze", "search": "progress_search",
     "filter": "progress_filter", "scoring": "progress_scoring", "details": "step_details",
+    "compare": "progress_compare", "recommend": "progress_recommend",
 }
 
 

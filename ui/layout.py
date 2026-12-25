@@ -6,7 +6,7 @@ from pathlib import Path
 import streamlit as st
 
 from tools.memory_store import MemoryStore
-from ui.translations import LANGUAGES, t
+from config.translations import LANGUAGES, t
 
 UI_DIR = Path(__file__).resolve().parent
 REPOSITORY = "https://github.com/SlemaImen/smartbuy-ai"

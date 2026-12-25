@@ -9,7 +9,7 @@ import streamlit as st
 
 from ui.components import product_grid
 from ui.layout import empty_state, go_to, init_session, page_title
-from ui.translations import t
+from config.translations import t
 
 lang = init_session()
 favorites = st.session_state.store.favorites()

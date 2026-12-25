@@ -1,107 +1,103 @@
-"""Step 7 — Recommendation Agent: turn the ranking into explained, displayable results."""
+"""Recommendation Agent: the ranked recommendations and, in a conversation, the written advice."""
 
-from models.product import ScoredProduct, FilterResult
+import json
+from typing import Any
+
+from agents.base import HybridAgent, RuleAgent, model_for
+from config.prompts import RECOMMENDATION_PROMPT
+from config.translations import t
+from models.agent_contracts import Advice, AgentReport
+from models.shopping_context import ShoppingContext
+from services.advice import check_advice, comparison_text, search_text
+from tools.shopping_tools import build_result, recommendation_tool
+
+NAME = "recommendation_agent"
+DESCRIPTION = "Presents the best products, explains the choice and answers questions about them."
+
+LANGUAGES = {"fr": "French", "en": "English", "ar": "Arabic", "de": "German"}
+PRODUCTS_SENT = 8
+_FIELDS = (
+    "rank", "name", "brand", "total_price", "condition", "score", "seller_name", "review_score",
+    "review_count", "shipping_cost", "specs", "unknown_criteria", "breakdown",
+)
 
 
-class RecommendationAgent:
-    """Generates human-readable explanations for the ranked results."""
-
-    def explain(
-        self,
-        ranked: list[ScoredProduct],
-        rejected: list[FilterResult],
-    ) -> dict:
-        recommendations = []
-        for item in ranked:
-            p = item.product
-            rec = {
-                "offer_id": p.offer_id,
-                "rank": item.rank,
-                "name": p.name,
-                "brand": p.brand,
-                "model": p.model,
-                "total_price": p.total_price if p.total_price is not None else p.price,
-                "currency": p.currency,
-                "score": item.total_score,
-                "goal_score": item.goal.goal_score,
-                "positioning": item.positioning,
-                "source": p.source,
-                "seller_name": p.seller_name,
-                "url": p.url,
-                "image_url": p.image_url,
-                "detail_token": p.detail_token,
-                "condition": p.condition,
-                "review_score": p.review_score,
-                "review_count": p.review_count,
-                "shipping_cost": p.shipping_cost,
-                "specs": {
-                    "ram_gb": p.ram_gb,
-                    "storage_gb": p.storage_gb,
-                    "storage_type": p.storage_type,
-                    "cpu": p.cpu,
-                    "battery_hours": p.battery_hours,
-                },
-                "unknown_criteria": item.unknown_criteria,
-                "collected_at": p.collected_at.isoformat(),
-                "breakdown": {
-                    "price": item.breakdown.price_score,
-                    "performance": item.breakdown.performance_score,
-                    "reviews": item.breakdown.reviews_score,
-                    "battery": item.breakdown.battery_score,
-                    "warranty": item.breakdown.warranty_score,
-                },
-                "goal_detail": {
-                    "meets_budget": item.goal.meets_budget,
-                    "budget_penalty": item.goal.budget_penalty,
-                    "meets_ram": item.goal.meets_ram,
-                    "ram_penalty": item.goal.ram_penalty,
-                    "meets_storage": item.goal.meets_storage,
-                    "storage_penalty": item.goal.storage_penalty,
-                    "total_penalty": item.goal.total_penalty,
-                },
-                "missing_data": p.missing_fields,
-                "why": self._build_reason(item),
-            }
-            recommendations.append(rec)
-
-        rejection_summary = []
-        for r in rejected:
-            rejection_summary.append({
-                "name": r.product.name,
-                "source": r.product.source,
-                "seller_name": r.product.seller_name,
-                "reasons": r.rejection_reasons,
-            })
-
-        return {
-            "recommendations": recommendations,
-            "rejected": rejection_summary,
-            "total_found": len(ranked) + len(rejected),
-            "total_eligible": len(ranked),
+def _facts(context: ShoppingContext) -> dict[str, Any]:
+    result = context.result or context.previous_result or {}
+    products = context.compared or context.products[:PRODUCTS_SENT]
+    facts: dict[str, Any] = {
+        "message": context.query,
+        "interface_language": LANGUAGES.get(context.lang, "French"),
+        "remembered_notes": context.preferences.get("notes", []),
+        "conversation": context.history,
+        "criteria": result.get("request"),
+        "products": [{key: p.get(key) for key in _FIELDS} for p in products],
+        "highlights": result.get("highlights"),
+    }
+    if context.result:
+        facts["search"] = {
+            "status": context.search_status, "notice": context.result.get("message"),
+            "found": context.result["total_found"], "eligible": context.result["total_eligible"],
+            "excluded_examples": [
+                {"name": r["name"], "reasons": r["reasons"]} for r in context.result["rejected"][:5]
+            ],
         }
-
-    def _build_reason(self, item: ScoredProduct) -> str:
-        parts = []
-        b = item.breakdown
-
-        if not item.goal.meets_budget:
-            parts.append(f"over budget (penalty: -{item.goal.budget_penalty:.0f})")
-
-        scores = {
-            "price": b.price_score,
-            "performance": b.performance_score,
-            "reviews": b.reviews_score,
-            "battery": b.battery_score,
-            "warranty": b.warranty_score,
+    if context.comparison:
+        facts["comparison"] = context.comparison.model_dump()
+    if context.details:
+        facts["details"] = {
+            "rank": context.details_for["rank"],
+            **{k: v for k, v in context.details.items() if k != "images"},
         }
-        top_criteria = sorted(scores.items(), key=lambda x: x[1], reverse=True)[:2]
-        for name, score in top_criteria:
-            if score > 0:
-                parts.append(f"strong {name} ({score:.0f}/100)")
+    return facts
 
-        if item.product.missing_fields:
-            parts.append(f"missing info: {', '.join(item.product.missing_fields)}")
 
-        if item.positioning:
-            return f"{item.positioning}. " + "; ".join(parts)
-        return "; ".join(parts) if parts else "Balanced option"
+def _amounts(context: ShoppingContext) -> list[Any]:
+    """Sums of money the answer may mention besides the displayed prices."""
+    result = context.result or context.previous_result or {}
+    request = result.get("request") or {}
+    stores = (context.details or {}).get("stores", [])
+    return [
+        context.query, [m["text"] for m in context.history if m["role"] == "user"],
+        request.get("hard_constraints", {}).get("max_budget"),
+        [p.get("shipping_cost") for p in context.products],
+        [[s.get("price"), s.get("shipping"), s.get("total")] for s in stores],
+        [r["reasons"] for r in result.get("rejected", []) if r["reasons"][0].startswith("Budget")],
+    ]
+
+
+def write_template(context: ShoppingContext) -> AgentReport:
+    """Write the answer without a language model."""
+    if context.comparison:
+        context.advice = comparison_text(context.comparison, context.compared, context.lang)
+    elif context.details_for:
+        context.advice = t("chat_details", context.lang, rank=context.details_for["rank"])
+    elif context.result:
+        context.advice = search_text(context.result, context.lang)
+    else:
+        context.advice = t("chat_partial", context.lang)
+    return AgentReport(agent=NAME, status="ok" if context.products else "empty", summary="Template text")
+
+
+def create_recommendation_agent(context: ShoppingContext):
+    model = model_for(context, effort="medium") if context.conversational else None
+    if model is None:
+        return RuleAgent(context, NAME, DESCRIPTION, recommendation_tool(context))
+
+    def prepare() -> None:
+        # A question about the products on screen has no new search to present.
+        if context.last_report("search_agent"):
+            build_result(context)
+
+    def accept(advice: Advice) -> AgentReport:
+        context.advice = check_advice(advice.text, context.products, _amounts(context))
+        return AgentReport(
+            agent=NAME, status="ok" if context.products else "empty", summary="Advice written",
+            data=(context.result or {}).get("highlights") or {},
+        )
+
+    return HybridAgent(
+        context, NAME, DESCRIPTION, RECOMMENDATION_PROMPT, Advice, accept, model,
+        task=lambda: json.dumps(_facts(context), ensure_ascii=False, default=str),
+        fallback=lambda: write_template(context), prepare=prepare,
+    )

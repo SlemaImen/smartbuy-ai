@@ -1,39 +1,57 @@
 # SmartBuy AI
 
-A personal shopping assistant you talk to: it asks what matters, searches live offers, shows them with images, refines on request and remembers your favorites. It compares Google Shopping offers from different retailers using a **Goal-Based Agent** (penalty scoring), a **Rule-Based Agent** (eligibility filter), and a **Utility-Based Agent** (scoring & ranking) — inspired by the Goal & Utility-Based decision-making pattern.
+A personal shopping assistant you talk to: it asks what matters, searches live offers, shows them with images, refines on request and remembers your favorites. It is a multi-agent system built with [SmolAgents](https://github.com/huggingface/smolagents): an **Orchestrator Agent** delegates to seven specialized agents, and rule-based, goal-based and utility-based engines compute every price check and score.
 
 ## Project Structure
 
 ```
 smartbuy-ai/
 ├── app.py                          # CLI entry point
-├── config/
-│   ├── scoring_weights.py          # Default & per-category weights
-│   └── settings.py                 # Global settings
-├── models/
-│   ├── customer_request.py         # Pydantic: query → structured criteria
-│   └── product.py                  # Pydantic: Product → Normalized → Scored
-├── agents/
-│   ├── shopping_assistant.py       # Conversation: Claude + tools, keyword fallback
-│   ├── product_research_agent.py   # On-demand specs, reviews and other sellers
-│   ├── request_analyzer.py         # Step 1: NL query parsing (Claude + regex fallback)
-│   ├── rule_based_agent.py         # Step 4: hard-constraint filter
-│   ├── goal_based_agent.py         # Step 5: penalty-based goal scoring
-│   ├── utility_agent.py            # Step 6: utility scoring & ranking
-│   └── recommendation_agent.py     # Step 7: explained results
+├── agents/                         # SmolAgents specialists, one factory per file
+│   ├── base.py                     # PolicyModel, RuleAgent, LLMAgent, HybridAgent
+│   ├── preference_agent.py         # Message → mandatory and optional criteria
+│   ├── search_agent.py             # Live offers, normalized and deduplicated
+│   ├── filtering_agent.py          # Mandatory criteria, reason for each exclusion
+│   ├── evaluation_agent.py         # Goal penalties and utility scores
+│   ├── comparison_agent.py         # Strengths, weaknesses, price gap
+│   ├── research_agent.py           # Specs, reviews, other sellers (on demand)
+│   └── recommendation_agent.py     # Final ranking, notable products, written advice
+├── orchestration/
+│   ├── orchestrator.py             # OrchestratorAgent: delegation, checks, response
+│   ├── planning.py                 # Which agents to call (model or keywords)
+│   ├── shopping_assistant.py       # Conversation state
+│   └── shopping_workflow.py        # run_pipeline(): search without conversation
+├── services/                       # Business logic, no agent framework
+│   ├── request_analyzer.py         # Keyword extraction (FR, EN, DE, AR)
+│   ├── follow_up.py                # "cheaper", "more RAM", "rather Lenovo"
+│   ├── request_preferences.py      # Saved preferences completed by the message
+│   ├── product_search.py           # Search and normalization
+│   ├── rule_based_agent.py         # Eligibility engine
+│   ├── goal_based_agent.py         # Goal penalty engine
+│   ├── utility_agent.py            # Utility scoring engine
+│   ├── product_evaluation.py       # Goal and utility engines combined
+│   ├── product_comparison.py       # Comparison and best value for money
+│   ├── product_research_agent.py   # Product page, cached
+│   ├── recommendation_builder.py   # Displayable results
+│   └── advice.py                   # Text templates, check of model-written text
 ├── tools/
+│   ├── shopping_tools.py           # @tool functions given to the agents
+│   ├── llm_client.py               # Claude and OpenAI-compatible models
 │   ├── serpapi_google_shopping.py  # Live Google Shopping via SerpApi
-│   ├── llm_client.py               # Claude client (official Anthropic SDK)
 │   ├── memory_store.py             # Favorites, history, preferences (SQLite)
-│   └── product_normalizer.py       # Step 3: normalization & dedup
-├── graph/
-│   └── shopping_workflow.py        # Pipeline orchestration
+│   └── product_normalizer.py       # Normalization and deduplication
+├── models/
+│   ├── agent_contracts.py          # AgentReport, OrchestrationPlan, ShoppingResponse...
+│   ├── shopping_context.py         # Workspace shared by the agents of one request
+│   ├── customer_request.py         # Structured criteria
+│   └── product.py                  # Product → Normalized → Scored
+├── config/                         # Weights, brands, settings, prompts, translations
 ├── tests/
-│   ├── test_rules.py               # Rule-Based Agent tests
-│   ├── test_goal_agent.py          # Goal-Based Agent tests
-│   ├── test_scoring.py             # Utility-Based Agent tests
-│   ├── test_ui_pages.py            # Interface tests (all pages, 4 languages)
-│   └── test_normalizer.py          # Normalizer tests
+│   ├── test_agents.py              # Each agent on its own
+│   ├── test_orchestrator.py        # Delegation, fallbacks, full workflow
+│   ├── test_shopping_assistant.py  # Conversation, with a simulated model
+│   ├── test_ui_pages.py            # Interface (all pages, 4 languages)
+│   └── ...                         # Engines, normalizer, SerpApi
 ├── .streamlit/config.toml          # Theme: colors, font, corners
 ├── ui/                             # Presentation only, no scoring logic
 │   ├── streamlit_app.py            # Entry point: navigation and page frame
@@ -42,7 +60,6 @@ smartbuy-ai/
 │   ├── components.py               # Product cards, score, details, comparison table
 │   ├── explanations.py             # "Why this product?" from the agents' scores
 │   ├── styles.css                  # Design system and responsive rules
-│   ├── translations.py             # i18n: FR, EN, AR, DE
 │   └── views/
 │       ├── 0_Decouvrir.py          # Home: search, filters, ranked results
 │       ├── 1_Assistant_AI.py       # Chat with product cards and analysis
@@ -79,8 +96,9 @@ Copy `.env.example` to `.env` and add your keys. Never put real keys in `.env.ex
 Copy-Item .env.example .env
 # Edit .env and set:
 #   SERPAPI_API_KEY   — required, for Google Shopping search (https://serpapi.com/manage-api-key)
-#   ANTHROPIC_API_KEY — optional, enables the conversational assistant (https://platform.claude.com)
-#   ANTHROPIC_MODEL   — optional, defaults to claude-opus-5-6
+# and, optionally, one language model for the agents:
+#   ANTHROPIC_API_KEY — Claude (https://platform.claude.com), or
+#   OPENAI_API_KEY    — OpenAI or a compatible API (OPENAI_API_BASE, MODEL_ID)
 ```
 
 ### 3. Run the app
@@ -125,46 +143,72 @@ Recommended safeguards before adding MCP:
 
 Start with a single read-only search tool that accepts a validated query and returns a bounded list of product offers. Add more tools only when there is a clear need and each has an explicit permission boundary.
 
-## Pipeline
+## Architecture
 
-```
-User Query
-    │
-    ▼
-1. Request Analyzer (LLM or regex) → structured criteria
-    │
-    ▼
-2. Product Search (SerpApi Google Shopping) → raw offers
-    │
-    ▼
-3. Normalizer → clean, deduplicated products
-    │
-    ▼
-4. Rule-Based Agent → hard-constraint eligibility filter
-    │
-    ▼
-5. Goal-Based Agent → penalty scoring (budget, RAM, storage)
-    │
-    ▼
-6. Utility-Based Agent → multi-criteria weighted ranking
-    │
-    ▼
-7. Recommendation Agent → explained results
+```mermaid
+flowchart TD
+    UI[Streamlit UI / CLI] -->|message| O{{Orchestrator Agent}}
+    O -->|1. plan| P[Language model or keywords]
+    O --> A1[User Preference Agent]
+    O --> A2[Product Search Agent]
+    O --> A3[Product Filtering Agent]
+    O --> A4[Product Evaluation Agent]
+    O --> A5[Product Comparison Agent]
+    O --> A6[Product Research Agent]
+    O --> A7[Recommendation Agent]
+    A1 & A2 & A3 & A4 & A5 & A6 & A7 <-->|data| C[(ShoppingContext)]
+    A1 & A2 & A3 & A4 & A5 & A6 & A7 -->|AgentReport| O
+    A2 --> S1[SerpApi]
+    A6 --> S1
+    A3 --> S2[Rule engine]
+    A4 --> S3[Goal + utility engines]
+    O -->|ShoppingResponse| UI
 ```
 
-### Agent details
+### Who is called
 
-| Agent | Type | Role |
-|-------|------|------|
-| **Rule-Based Agent** | Deterministic | Binary pass/fail filter on hard constraints (budget, RAM, storage, condition, delivery country) |
-| **Goal-Based Agent** | Goal-based | Computes penalty scores proportional to how far a product deviates from each goal. Products that meet all goals score 100/100; violations reduce the score. Uses a configurable `penalty_factor` (default 0.5). |
-| **Utility-Based Agent** | Utility-based | Ranks eligible products by weighted multi-criteria scoring: price, performance, reviews, battery, warranty. Weights are adjustable per category and user preference. |
+The orchestrator first makes a plan, then delegates in order and checks each report.
 
-### Conversation
+| Request | Agents |
+|---|---|
+| "smartphone, max 400 euros", "cheaper" | preference → search → filtering → evaluation → recommendation |
+| "compare the best smartphones under 400" | the same, with comparison before recommendation |
+| "compare 1 and 3" (on screen) | comparison → recommendation* |
+| "reviews of number 2" | research → recommendation* |
+| "which one has the most RAM?" | recommendation* |
+| "thanks", missing budget | none: direct answer or one question |
 
-`ShoppingAssistant` runs a tool loop with Claude: `search_products` (the pipeline above), `ask_clarification`, `get_product_details`, `compare_products`, `save_favorite` and `remember_preference`. Claude leads the dialogue; prices, eligibility and scores always come from the agents above. The loop is limited to 6 turns per message, and a request declined by a safety classifier is retried on another Claude model.
+\* Only with a language model. An empty search skips filtering and evaluation.
 
-Without `ANTHROPIC_API_KEY`, or if Claude fails, a keyword mode handles searches, follow-ups, comparison and details. Search always needs a SerpApi key and an internet connection.
+### How agents communicate
+
+- **Data** goes through `ShoppingContext`. Prices, scores and links never pass through a model, so it cannot alter them.
+- **Control** goes through SmolAgents calls: the specialists are the `managed_agents` of the orchestrator, and each returns an `AgentReport` (status, summary, error code).
+- **The interface** receives a `ShoppingResponse`.
+
+### Where a language model is used
+
+| Agent | Type | Model calls |
+|---|---|---|
+| Orchestrator | `ToolCallingAgent` + `PolicyModel` | 1, for the plan |
+| Preference | `HybridAgent` | 1 |
+| Recommendation | `HybridAgent` | 1, in a conversation |
+| Search, filtering, evaluation, comparison, research | `RuleAgent` | 0 |
+
+`PolicyModel` is a SmolAgents `Model` whose next call is decided by Python: these agents keep the SmolAgents loop and error handling without paying for a model. `CodeAgent` is deliberately not used, because it would run model-written code after reading third-party text.
+
+### Errors and fallbacks
+
+- A model answer must match its Pydantic contract. An invalid one is sent back once, then keywords or a template take over.
+- Written advice that cites an unknown product or an amount absent from the data is rejected.
+- If the model fails at any step, the rest of the turn runs without it and the interface says so.
+- If an agent fails, the chain stops with a clear message. A failed comparison keeps the ranking.
+
+### Add an agent
+
+1. Write the logic in `services/` and a tool factory in `tools/shopping_tools.py`.
+2. Create `agents/my_agent.py` with a `create_my_agent(context)` factory.
+3. Add its name to `AgentName`, to `ORDER` in `planning.py`, to `STEPS`, `TASKS` and `managed_agents` in `orchestrator.py`, and describe it in `ORCHESTRATOR_PROMPT`.
 
 ### Scoring with missing data
 
@@ -175,7 +219,7 @@ What the user says in a message wins over saved preferences, which win over the 
 ### Cost and privacy
 
 - One search uses one SerpApi request; opening the details of a product uses one more, once per session.
-- Claude usage is billed to your Anthropic account. Messages, saved notes and search results are sent to Anthropic, and Claude Opus 5.6 requires 30-day data retention. Search terms are sent to SerpApi.
+- A conversation message costs up to 3 model calls (a few more when an answer is invalid), a search from Discover 1. They are billed by the provider you configure, which receives your messages, saved notes and search results. Claude Opus 5.6 requires 30-day data retention. Search terms are sent to SerpApi.
 - Favorites, history and preferences stay in `data/smartbuy.db`. The app has a single local profile: do not host it for several users as is. **Preferences > Memory** erases everything.
 
 ### Interface
@@ -188,4 +232,4 @@ What the user says in a message wins over saved preferences, which win over the 
 
 ### Translation (i18n)
 
-All texts are in `ui/translations.py`. Arabic switches the layout to right-to-left. To add a language, add it to `LANGUAGES` and to each entry of `T`.
+All texts are in `config/translations.py`. Arabic switches the layout to right-to-left. To add a language, add it to `LANGUAGES` and to each entry of `T`.
