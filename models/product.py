@@ -26,6 +26,7 @@ class Product(BaseModel):
     shipping_days: int | None = None
     delivery_country: str | None = None
     warranty_months: int | None = None
+    detail_token: str | None = Field(None, description="Token to fetch the full product page")
     collected_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -80,5 +81,6 @@ class ScoredProduct(BaseModel):
     total_score: float = 0.0
     breakdown: ScoreBreakdown = Field(default_factory=ScoreBreakdown)
     goal: GoalScore = Field(default_factory=GoalScore)
+    unknown_criteria: list[str] = Field(default_factory=list)
     rank: int = 0
     positioning: str | None = None

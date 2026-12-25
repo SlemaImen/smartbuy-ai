@@ -1,84 +1,86 @@
-"""Thin wrapper around an OpenAI-compatible chat API.
+"""Access to Claude through the official Anthropic SDK.
 
-Returns None when no API key is configured, so callers can fall back
-to deterministic logic without branching on configuration everywhere.
+Every helper reports "unavailable" instead of raising when no credentials are
+configured, so callers can fall back to deterministic logic.
 """
 
-import json
 import logging
 import os
+from functools import lru_cache
+from typing import Any, TypeVar
 
-import requests
+import anthropic
 from dotenv import load_dotenv
+from pydantic import BaseModel, ValidationError
 
 load_dotenv()
 logger = logging.getLogger(__name__)
 
-
-def _get_config() -> tuple[str | None, str, str]:
-    api_key = os.getenv("OPENAI_API_KEY")
-    base_url = os.getenv("OPENAI_API_BASE", "https://api.openai.com/v1").rstrip("/")
-    model_id = os.getenv("MODEL_ID", "gpt-4o-mini")
-    return api_key, base_url, model_id
+DEFAULT_MODEL = "claude-opus-5-6"
+ModelT = TypeVar("ModelT", bound=BaseModel)
 
 
-def chat_completion(
-    system_prompt: str,
-    user_message: str,
-    temperature: float = 0.2,
-    max_tokens: int = 1024,
-) -> str | None:
-    """Send a chat completion request. Returns the assistant text, or None on failure."""
-    api_key, base_url, model_id = _get_config()
-    if not api_key:
-        logger.debug("LLM call skipped: no OPENAI_API_KEY configured.")
-        return None
+class LLMUnavailable(Exception):
+    """Claude cannot answer. `reason` is a stable code the UI can translate."""
 
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
+@lru_cache(maxsize=1)
+def get_client() -> anthropic.Anthropic:
+    client = anthropic.Anthropic(timeout=120.0)
+    if not (client.api_key or client.auth_token or client.credentials):
+        raise LLMUnavailable("no_credentials")
+    return client
+
+
+def create_message(parse_as: type[BaseModel] | None = None, **params: Any):
+    """Send one request to Claude. Raises LLMUnavailable on any failure."""
+    params = {
+        "model": os.getenv("ANTHROPIC_MODEL") or DEFAULT_MODEL,
+        "max_tokens": 16000,
+        # A request declined by a safety classifier is retried on another model.
+        "betas": ["server-side-fallback-2026-07-01"],
+        "fallbacks": "default",
+        **params,
+    }
     try:
-        response = requests.post(
-            f"{base_url}/chat/completions",
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": model_id,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_message},
-                ],
-                "temperature": temperature,
-                "max_tokens": max_tokens,
-            },
-            timeout=30,
+        messages = get_client().beta.messages
+        if parse_as is not None:
+            return messages.parse(output_format=parse_as, **params)
+        return messages.create(**params)
+    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
+        raise LLMUnavailable("auth") from None
+    except anthropic.RateLimitError:
+        raise LLMUnavailable("rate_limit") from None
+    except anthropic.APIStatusError as exc:
+        logger.warning("Claude API error %s: %s", exc.status_code, exc.message)
+        raise LLMUnavailable("api_error") from None
+    except anthropic.APIConnectionError:
+        raise LLMUnavailable("connection") from None
+    except anthropic.AnthropicError as exc:
+        logger.info("Claude is not configured: %s", type(exc).__name__)
+        raise LLMUnavailable("no_credentials") from None
+
+
+def parse_structured(system: str, user_message: str, schema: type[ModelT]) -> ModelT | None:
+    """Extract structured data with Claude, or None when it is unavailable."""
+    try:
+        response = create_message(
+            parse_as=schema,
+            system=system,
+            messages=[{"role": "user", "content": user_message}],
+            output_config={"effort": "low"},
         )
-        response.raise_for_status()
-        data = response.json()
-        return data["choices"][0]["message"]["content"]
-    except Exception as exc:
-        logger.warning("LLM call failed (%s): %s", type(exc).__name__, exc)
+    except LLMUnavailable as exc:
+        logger.info("Structured extraction skipped: %s", exc.reason)
         return None
-
-
-def chat_completion_json(
-    system_prompt: str,
-    user_message: str,
-    temperature: float = 0.1,
-    max_tokens: int = 1024,
-) -> dict | None:
-    """Like chat_completion but parses the response as JSON."""
-    raw = chat_completion(system_prompt, user_message, temperature, max_tokens)
-    if raw is None:
+    except ValidationError:
+        logger.warning("Claude returned output that does not match the schema.")
         return None
-    cleaned = raw.strip()
-    if cleaned.startswith("```"):
-        lines = cleaned.split("\n")
-        lines = lines[1:]
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        cleaned = "\n".join(lines)
-    try:
-        return json.loads(cleaned)
-    except json.JSONDecodeError:
-        logger.warning("LLM returned non-JSON response: %.200s", raw)
+    if response.stop_reason != "end_turn":
+        logger.warning("Structured extraction stopped early: %s", response.stop_reason)
         return None
+    return response.parsed_output

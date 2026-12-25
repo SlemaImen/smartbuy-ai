@@ -11,9 +11,10 @@ Steps:
 """
 
 import logging
-from typing import Any, TypedDict
+from typing import Any, Callable, TypedDict
 
-from models.customer_request import CustomerRequest
+from config.scoring_weights import get_weights
+from models.customer_request import CustomerRequest, Preferences
 from models.product import Product, NormalizedProduct, FilterResult, ScoredProduct
 from agents.request_analyzer import RequestAnalyzer
 from agents.rule_based_agent import RuleBasedAgent
@@ -24,6 +25,8 @@ from tools.product_normalizer import ProductNormalizer
 from tools.serpapi_google_shopping import search_google_shopping
 
 logger = logging.getLogger(__name__)
+
+PRIORITY_BOOST = 2.0
 
 
 class ShoppingState(TypedDict, total=False):
@@ -52,8 +55,7 @@ def step_search_products(state: ShoppingState) -> ShoppingState:
     request = state["request"]
     country = request.hard_constraints.delivery_country or "BE"
     search = search_google_shopping(
-        request.raw_query,
-        request.category,
+        request.search_terms or request.raw_query,
         country=country,
     )
 
@@ -127,45 +129,72 @@ def step_recommend(state: ShoppingState) -> ShoppingState:
     state["result"] = agent.explain(
         state["ranked"],
         state["rejected"],
-        raw_query=state["raw_query"],
     )
     return state
 
 
-def run_pipeline(raw_query: str) -> dict[str, Any]:
-    """Execute the full pipeline sequentially."""
-    logger.info("Search prompt: %r", raw_query)
+def apply_preferences(
+    request: CustomerRequest, preferences: dict[str, Any] | None
+) -> CustomerRequest:
+    """Complete a request with saved preferences. What the user said in the request wins."""
+    saved = preferences or {}
+    updates: dict[str, Any] = {}
+
+    if request.hard_constraints.delivery_country is None and saved.get("country"):
+        updates["hard_constraints"] = request.hard_constraints.model_copy(
+            update={"delivery_country": saved["country"]}
+        )
+
+    if "preferences" not in request.model_fields_set:
+        weights = {
+            name: saved.get(f"w_{name}", default) * (PRIORITY_BOOST if name in request.priorities else 1)
+            for name, default in get_weights(request.category).items()
+        }
+        total = sum(weights.values())
+        if total > 0:
+            updates["preferences"] = Preferences(
+                **{f"priority_{name}": weight / total for name, weight in weights.items()}
+            )
+    return request.model_copy(update=updates)
+
+
+def run_pipeline(
+    raw_query: str,
+    request: CustomerRequest | None = None,
+    preferences: dict[str, Any] | None = None,
+    on_step: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """Run the pipeline. A structured request skips the analysis step."""
+    notify = on_step or (lambda step: None)
     state: ShoppingState = {"raw_query": raw_query}
 
-    state = step_analyze_request(state)
+    if request is None:
+        notify("analyze")
+        state = step_analyze_request(state)
+    else:
+        state["request"] = request
+    # The result carries the unmerged request, so that a follow-up picks up later preference changes.
+    original_request = state["request"]
+    state["request"] = apply_preferences(original_request, preferences)
+
+    notify("search")
     state = step_search_products(state)
+    notify("filter")
     state = step_normalize(state)
     state = step_filter(state)
-
-    if not state["accepted"]:
-        result = {
-            "recommendations": [],
-            "rejected": [
-                {"name": r.product.name, "reasons": r.rejection_reasons}
-                for r in state["rejected"]
-            ],
-            "total_found": len(state["rejected"]),
-            "total_eligible": 0,
-            "message": (
-                state.get("search_notice")
-                or "No products match your requirements. Consider adjusting your budget or constraints."
-            ),
-        }
-        result["data_source"] = state["data_source"]
-        result["search_status"] = state["search_status"]
-        result["search_notice"] = state.get("search_notice")
-        return result
-
+    notify("scoring")
     state = step_goal_score(state)
     state = step_rank(state)
     state = step_recommend(state)
+
     result = state["result"]
+    result["request"] = original_request.model_dump(exclude_unset=True)
     result["data_source"] = state["data_source"]
     result["search_status"] = state["search_status"]
     result["search_notice"] = state.get("search_notice")
+    if not result["recommendations"]:
+        result["message"] = (
+            state.get("search_notice")
+            or "No products match your requirements. Consider adjusting your budget or constraints."
+        )
     return result

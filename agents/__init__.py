@@ -3,6 +3,7 @@ from .rule_based_agent import RuleBasedAgent
 from .goal_based_agent import GoalBasedAgent
 from .utility_agent import UtilityAgent
 from .recommendation_agent import RecommendationAgent
+from .product_research_agent import ProductResearchAgent
 
 __all__ = [
     "RequestAnalyzer",
@@ -10,4 +11,5 @@ __all__ = [
     "GoalBasedAgent",
     "UtilityAgent",
     "RecommendationAgent",
+    "ProductResearchAgent",
 ]

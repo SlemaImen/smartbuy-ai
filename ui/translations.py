@@ -52,10 +52,10 @@ T = {
         "de": "Einstellungen",
     },
     "preferences_desc": {
-        "fr": "Pays de livraison, devise, budget, pondérations et marques.",
-        "en": "Delivery country, currency, budget, weights and brands.",
-        "ar": "بلد التوصيل، العملة، الميزانية، الأوزان والعلامات التجارية.",
-        "de": "Lieferland, Währung, Budget, Gewichtungen und Marken.",
+        "fr": "Pays de livraison, importance des critères et mémoire.",
+        "en": "Delivery country, criteria weights and memory.",
+        "ar": "بلد التوصيل، أوزان المعايير والذاكرة.",
+        "de": "Lieferland, Kriteriengewichtung und Gedächtnis.",
     },
     "recent_searches": {
         "fr": "Recherches récentes",
@@ -665,6 +665,374 @@ T = {
         "ar": "كيف يعمل التقييم",
         "de": "Wie die Bewertung funktioniert",
     },
+
+    # ── Conversation, cards and memory ──────────────────────────────────
+    "chat_welcome": {
+        "fr": "Bonjour ! Que souhaitez-vous acheter ? Décrivez votre besoin, je cherche, je compare et je vous conseille.",
+        "en": "Hello! What would you like to buy? Describe your need, and I will search, compare and advise you.",
+        "ar": "مرحباً! ماذا تود أن تشتري؟ صف احتياجك وسأبحث وأقارن وأنصحك.",
+        "de": "Hallo! Was möchten Sie kaufen? Beschreiben Sie Ihren Bedarf, ich suche, vergleiche und berate Sie.",
+    },
+    "chat_input": {
+        "fr": "Écrivez votre message...",
+        "en": "Write your message...",
+        "ar": "اكتب رسالتك...",
+        "de": "Schreiben Sie Ihre Nachricht...",
+    },
+    "new_chat": {
+        "fr": "Nouvelle conversation",
+        "en": "New conversation",
+        "ar": "محادثة جديدة",
+        "de": "Neue Unterhaltung",
+    },
+    "chat_refusal": {
+        "fr": "Je ne peux pas répondre à cette demande. Décrivez-moi un produit que vous cherchez.",
+        "en": "I can't help with that request. Tell me about a product you are looking for.",
+        "ar": "لا يمكنني الرد على هذا الطلب. صف لي منتجاً تبحث عنه.",
+        "de": "Bei dieser Anfrage kann ich nicht helfen. Beschreiben Sie ein gesuchtes Produkt.",
+    },
+    "chat_partial": {
+        "fr": "Voici ce que j'ai trouvé pour le moment.",
+        "en": "Here is what I found so far.",
+        "ar": "هذا ما وجدته حتى الآن.",
+        "de": "Das habe ich bisher gefunden.",
+    },
+    "chat_details": {
+        "fr": "Voici les détails du produit #{rank}.",
+        "en": "Here are the details of product #{rank}.",
+        "ar": "إليك تفاصيل المنتج #{rank}.",
+        "de": "Hier sind die Details zu Produkt #{rank}.",
+    },
+    "chat_bad_rank": {
+        "fr": "Je ne trouve pas ces numéros dans les résultats actuels.",
+        "en": "I can't find those numbers in the current results.",
+        "ar": "لا أجد هذه الأرقام في النتائج الحالية.",
+        "de": "Diese Nummern finde ich nicht in den aktuellen Ergebnissen.",
+    },
+    "chat_found": {
+        "fr": "J'ai gardé {eligible} offres sur {found}. La mieux classée est {name}, à {price} EUR (score {score}/100).",
+        "en": "I kept {eligible} of {found} offers. The top one is {name}, at {price} EUR (score {score}/100).",
+        "ar": "احتفظت بـ {eligible} من أصل {found} عرضاً. الأفضل هو {name} بسعر {price} EUR (النتيجة {score}/100).",
+        "de": "{eligible} von {found} Angeboten passen. Am besten bewertet: {name} für {price} EUR ({score}/100).",
+    },
+    "chat_cheapest": {
+        "fr": "La moins chère est la #{rank}, à {price} EUR.",
+        "en": "The cheapest is #{rank}, at {price} EUR.",
+        "ar": "الأرخص هو #{rank} بسعر {price} EUR.",
+        "de": "Am günstigsten ist #{rank} für {price} EUR.",
+    },
+    "chat_already_cheapest": {
+        "fr": "Le #{rank}, à {price} EUR, est déjà l'offre la moins chère de cette recherche. Pour en voir d'autres, changez un critère.",
+        "en": "#{rank}, at {price} EUR, is already the cheapest offer in this search. Change a criterion to see others.",
+        "ar": "#{rank} بسعر {price} EUR هو بالفعل أرخص عرض في هذا البحث. غيّر أحد المعايير لرؤية عروض أخرى.",
+        "de": "#{rank} für {price} EUR ist bereits das günstigste Angebot dieser Suche. Ändern Sie ein Kriterium für andere Angebote.",
+    },
+    "chat_relax": {
+        "fr": "Essayez un budget plus élevé ou retirez une contrainte.",
+        "en": "Try a higher budget or remove a constraint.",
+        "ar": "جرّب ميزانية أعلى أو أزل أحد القيود.",
+        "de": "Versuchen Sie ein höheres Budget oder weniger Vorgaben.",
+    },
+    "chat_compare": {
+        "fr": "Le #{best} a le meilleur score. Le moins cher est le #{cheapest}, à {price} EUR.",
+        "en": "#{best} has the best score. The cheapest is #{cheapest}, at {price} EUR.",
+        "ar": "#{best} لديه أفضل نتيجة. الأرخص هو #{cheapest} بسعر {price} EUR.",
+        "de": "#{best} hat die beste Bewertung. Am günstigsten ist #{cheapest} für {price} EUR.",
+    },
+    "ask_budget": {
+        "fr": "Quel est votre budget maximum ?",
+        "en": "What is your maximum budget?",
+        "ar": "ما هي ميزانيتك القصوى؟",
+        "de": "Wie hoch ist Ihr maximales Budget?",
+    },
+    "no_matter": {
+        "fr": "Peu importe",
+        "en": "No preference",
+        "ar": "لا يهم",
+        "de": "Egal",
+    },
+    "sug_cheaper": {
+        "fr": "Moins cher",
+        "en": "Cheaper",
+        "ar": "أرخص",
+        "de": "Günstiger",
+    },
+    "sug_ram": {
+        "fr": "Plus de RAM",
+        "en": "More RAM",
+        "ar": "ذاكرة أكبر",
+        "de": "Mehr RAM",
+    },
+    "sug_reviews": {
+        "fr": "Mieux noté",
+        "en": "Better rated",
+        "ar": "تقييم أفضل",
+        "de": "Besser bewertet",
+    },
+    "sug_compare": {
+        "fr": "Compare le 1 et le 2",
+        "en": "Compare 1 and 2",
+        "ar": "قارن 1 و 2",
+        "de": "Vergleiche 1 und 2",
+    },
+    "step_thinking": {
+        "fr": "Réflexion...",
+        "en": "Thinking...",
+        "ar": "جاري التفكير...",
+        "de": "Denke nach...",
+    },
+    "step_details": {
+        "fr": "Lecture de la fiche et des avis...",
+        "en": "Reading details and reviews...",
+        "ar": "قراءة التفاصيل والتقييمات...",
+        "de": "Details und Bewertungen werden gelesen...",
+    },
+    "search_missing_key": {
+        "fr": "La recherche n'est pas configurée : ajoutez SERPAPI_API_KEY dans le fichier .env.",
+        "en": "Search is not configured: add SERPAPI_API_KEY to the .env file.",
+        "ar": "البحث غير مهيأ: أضف SERPAPI_API_KEY إلى ملف .env.",
+        "de": "Die Suche ist nicht eingerichtet: SERPAPI_API_KEY in die .env-Datei eintragen.",
+    },
+    "search_error": {
+        "fr": "La recherche en ligne a échoué. Vérifiez votre connexion, votre clé et votre quota SerpApi.",
+        "en": "The online search failed. Check your connection, SerpApi key and quota.",
+        "ar": "فشل البحث عبر الإنترنت. تحقق من الاتصال ومفتاح SerpApi والحصة.",
+        "de": "Die Online-Suche ist fehlgeschlagen. Prüfen Sie Verbindung, SerpApi-Schlüssel und Kontingent.",
+    },
+    "search_no_results": {
+        "fr": "Aucune offre trouvée pour cette recherche. Essayez d'autres mots.",
+        "en": "No offers found for this search. Try other words.",
+        "ar": "لم يتم العثور على عروض. جرّب كلمات أخرى.",
+        "de": "Keine Angebote gefunden. Versuchen Sie andere Begriffe.",
+    },
+    "offline_no_credentials": {
+        "fr": "Mode simplifié : je comprends des mots-clés, pas les phrases complexes. Ajoutez ANTHROPIC_API_KEY dans .env pour activer Claude.",
+        "en": "Simplified mode: I understand keywords, not complex sentences. Add ANTHROPIC_API_KEY to .env to enable Claude.",
+        "ar": "الوضع المبسط: أفهم الكلمات المفتاحية فقط. أضف ANTHROPIC_API_KEY إلى .env لتفعيل Claude.",
+        "de": "Einfacher Modus: Ich verstehe Stichwörter, keine komplexen Sätze. ANTHROPIC_API_KEY in .env aktiviert Claude.",
+    },
+    "offline_auth": {
+        "fr": "Claude a refusé la clé API. Réponse en mode simplifié ; vérifiez ANTHROPIC_API_KEY.",
+        "en": "Claude rejected the API key. Simplified answer; check ANTHROPIC_API_KEY.",
+        "ar": "رفض Claude مفتاح API. إجابة مبسطة؛ تحقق من ANTHROPIC_API_KEY.",
+        "de": "Claude hat den API-Schlüssel abgelehnt. Einfache Antwort; prüfen Sie ANTHROPIC_API_KEY.",
+    },
+    "offline_rate_limit": {
+        "fr": "Limite d'utilisation de Claude atteinte. Réponse en mode simplifié.",
+        "en": "Claude usage limit reached. Simplified answer.",
+        "ar": "تم بلوغ حد استخدام Claude. إجابة مبسطة.",
+        "de": "Claude-Nutzungslimit erreicht. Einfache Antwort.",
+    },
+    "offline_connection": {
+        "fr": "Claude est injoignable. Réponse en mode simplifié.",
+        "en": "Claude cannot be reached. Simplified answer.",
+        "ar": "تعذر الوصول إلى Claude. إجابة مبسطة.",
+        "de": "Claude ist nicht erreichbar. Einfache Antwort.",
+    },
+    "offline_api_error": {
+        "fr": "Claude a rencontré une erreur. Réponse en mode simplifié.",
+        "en": "Claude ran into an error. Simplified answer.",
+        "ar": "واجه Claude خطأ. إجابة مبسطة.",
+        "de": "Bei Claude ist ein Fehler aufgetreten. Einfache Antwort.",
+    },
+    "details": {
+        "fr": "Détails",
+        "en": "Details",
+        "ar": "التفاصيل",
+        "de": "Details",
+    },
+    "add_favorite": {
+        "fr": "Ajouter aux favoris",
+        "en": "Add to favorites",
+        "ar": "أضف إلى المفضلة",
+        "de": "Zu Favoriten hinzufügen",
+    },
+    "remove_favorite": {
+        "fr": "Retirer des favoris",
+        "en": "Remove from favorites",
+        "ar": "إزالة من المفضلة",
+        "de": "Aus Favoriten entfernen",
+    },
+    "show_more": {
+        "fr": "Voir plus ({n})",
+        "en": "Show more ({n})",
+        "ar": "عرض المزيد ({n})",
+        "de": "Mehr anzeigen ({n})",
+    },
+    "no_image": {
+        "fr": "Image non disponible",
+        "en": "No image available",
+        "ar": "الصورة غير متوفرة",
+        "de": "Kein Bild verfügbar",
+    },
+    "cond_new": {
+        "fr": "Neuf",
+        "en": "New",
+        "ar": "جديد",
+        "de": "Neu",
+    },
+    "cond_refurbished": {
+        "fr": "Reconditionné",
+        "en": "Refurbished",
+        "ar": "مجدد",
+        "de": "Generalüberholt",
+    },
+    "cond_used": {
+        "fr": "Occasion",
+        "en": "Used",
+        "ar": "مستعمل",
+        "de": "Gebraucht",
+    },
+    "shipping_unknown": {
+        "fr": "hors livraison",
+        "en": "excl. shipping",
+        "ar": "بدون الشحن",
+        "de": "zzgl. Versand",
+    },
+    "other_sellers": {
+        "fr": "Vendeurs",
+        "en": "Sellers",
+        "ar": "البائعون",
+        "de": "Verkäufer",
+    },
+    "specs": {
+        "fr": "Caractéristiques",
+        "en": "Specifications",
+        "ar": "المواصفات",
+        "de": "Eigenschaften",
+    },
+    "details_unavailable": {
+        "fr": "La fiche de ce produit n'est pas disponible pour le moment.",
+        "en": "This product's details are not available right now.",
+        "ar": "تفاصيل هذا المنتج غير متوفرة حالياً.",
+        "de": "Die Details dieses Produkts sind derzeit nicht verfügbar.",
+    },
+    "analysis": {
+        "fr": "Analyse détaillée",
+        "en": "Detailed analysis",
+        "ar": "تحليل مفصل",
+        "de": "Detaillierte Analyse",
+    },
+    "pos_Best overall value": {
+        "fr": "Meilleur choix",
+        "en": "Best overall value",
+        "ar": "أفضل قيمة",
+        "de": "Bestes Gesamtangebot",
+    },
+    "pos_Budget option": {
+        "fr": "Petit prix",
+        "en": "Budget option",
+        "ar": "الخيار الاقتصادي",
+        "de": "Preistipp",
+    },
+    "pos_Best performance": {
+        "fr": "Plus performant",
+        "en": "Best performance",
+        "ar": "أفضل أداء",
+        "de": "Beste Leistung",
+    },
+    "rej_Budget exceeded": {
+        "fr": "Budget dépassé",
+        "en": "Budget exceeded",
+        "ar": "تجاوز الميزانية",
+        "de": "Budget überschritten",
+    },
+    "rej_RAM insufficient": {
+        "fr": "RAM insuffisante",
+        "en": "RAM insufficient",
+        "ar": "ذاكرة غير كافية",
+        "de": "Zu wenig RAM",
+    },
+    "rej_Storage insufficient": {
+        "fr": "Stockage insuffisant",
+        "en": "Storage insufficient",
+        "ar": "تخزين غير كافٍ",
+        "de": "Zu wenig Speicher",
+    },
+    "rej_Storage type mismatch": {
+        "fr": "Type de stockage différent",
+        "en": "Storage type mismatch",
+        "ar": "نوع تخزين مختلف",
+        "de": "Anderer Speichertyp",
+    },
+    "rej_Condition mismatch": {
+        "fr": "État différent",
+        "en": "Condition mismatch",
+        "ar": "حالة مختلفة",
+        "de": "Anderer Zustand",
+    },
+    "rej_Delivery not available": {
+        "fr": "Livraison indisponible",
+        "en": "Delivery not available",
+        "ar": "التوصيل غير متاح",
+        "de": "Lieferung nicht verfügbar",
+    },
+    "rej_Brand mismatch": {
+        "fr": "Autre marque",
+        "en": "Brand mismatch",
+        "ar": "علامة تجارية مختلفة",
+        "de": "Andere Marke",
+    },
+    "rej_Excluded brand": {
+        "fr": "Marque exclue",
+        "en": "Excluded brand",
+        "ar": "علامة تجارية مستبعدة",
+        "de": "Ausgeschlossene Marke",
+    },
+    "favorites": {
+        "fr": "Favoris",
+        "en": "Favorites",
+        "ar": "المفضلة",
+        "de": "Favoriten",
+    },
+    "no_favorites": {
+        "fr": "Aucun favori. Cliquez sur le cœur d'un produit pour le garder ici.",
+        "en": "No favorites yet. Click the heart on a product to keep it here.",
+        "ar": "لا توجد مفضلات. انقر على القلب لحفظ منتج هنا.",
+        "de": "Noch keine Favoriten. Klicken Sie auf das Herz eines Produkts.",
+    },
+    "favorite_price_note": {
+        "fr": "Prix relevé le {date}. Vérifiez le prix actuel chez le vendeur.",
+        "en": "Price recorded on {date}. Check the current price at the seller.",
+        "ar": "السعر بتاريخ {date}. تحقق من السعر الحالي لدى البائع.",
+        "de": "Preis vom {date}. Prüfen Sie den aktuellen Preis beim Verkäufer.",
+    },
+    "memory": {
+        "fr": "Mémoire",
+        "en": "Memory",
+        "ar": "الذاكرة",
+        "de": "Gedächtnis",
+    },
+    "memory_caption": {
+        "fr": "Favoris, historique et préférences sont enregistrés sur cet ordinateur.",
+        "en": "Favorites, history and preferences are stored on this computer.",
+        "ar": "يتم حفظ المفضلة والسجل والتفضيلات على هذا الحاسوب.",
+        "de": "Favoriten, Verlauf und Einstellungen werden auf diesem Computer gespeichert.",
+    },
+    "clear_memory": {
+        "fr": "Tout effacer",
+        "en": "Erase everything",
+        "ar": "مسح الكل",
+        "de": "Alles löschen",
+    },
+    "clear_confirm": {
+        "fr": "Je confirme l'effacement des favoris, de l'historique et des préférences",
+        "en": "I confirm erasing favorites, history and preferences",
+        "ar": "أؤكد مسح المفضلة والسجل والتفضيلات",
+        "de": "Ich bestätige das Löschen von Favoriten, Verlauf und Einstellungen",
+    },
+    "memory_cleared": {
+        "fr": "Mémoire effacée.",
+        "en": "Memory erased.",
+        "ar": "تم مسح الذاكرة.",
+        "de": "Gedächtnis gelöscht.",
+    },
+    "notes": {
+        "fr": "Ce que l'assistant a retenu",
+        "en": "What the assistant remembers",
+        "ar": "ما يتذكره المساعد",
+        "de": "Was sich der Assistent gemerkt hat",
+    },
 }
 
 
@@ -680,26 +1048,12 @@ def init_session():
     """Ensure shared session state defaults exist on every page."""
     import streamlit as st
 
-    defaults = {
-        "search_history": [],
-        "current_result": None,
-        "current_query": "",
-        "page_num": 0,
-        "items_per_page": 5,
-        "lang": "fr",
-        "preferences": {
-            "country": "BE",
-            "currency": "EUR",
-            "w_price": 0.30,
-            "w_performance": 0.30,
-            "w_reviews": 0.20,
-            "w_battery": 0.10,
-            "w_warranty": 0.10,
-        },
-    }
-    for k, v in defaults.items():
-        if k not in st.session_state:
-            st.session_state[k] = v
+    from tools.memory_store import MemoryStore
+
+    if "store" not in st.session_state:
+        st.session_state.store = MemoryStore()
+        st.session_state.lang = st.session_state.store.preferences().get("lang", "fr")
+    st.session_state.setdefault("current_result", None)
     return st.session_state.lang
 
 
@@ -719,6 +1073,7 @@ def lang_selector(sidebar_key: str = "lang_sel") -> str:
     new_lang = LANGUAGES[chosen]
     if new_lang != lang:
         st.session_state.lang = new_lang
+        st.session_state.store.set_preferences({"lang": new_lang})
         st.rerun()
     return new_lang
 
@@ -727,7 +1082,7 @@ SHARED_CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
-.block-container { max-width: 1200px; padding-top: 1rem; }
+.block-container { max-width: 1200px; padding-top: 3.5rem; }
 .stat-card {
     background: white; border: 1px solid #e2e8f0; border-radius: 12px;
     padding: 1rem; text-align: center; min-height: 140px;
@@ -735,12 +1090,30 @@ html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
 }
 .stat-value { font-size: clamp(1.3rem, 3vw, 1.8rem); font-weight: 700; color: #2b6cb0; }
 .stat-label { font-size: 0.78rem; color: #718096; margin-top: 0.3rem; }
+.product-img {
+    height: 170px; background: white; border-radius: 10px; margin-bottom: 0.6rem;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    color: #718096; font-size: 0.8rem; text-align: center;
+}
+.product-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.product-badges { min-height: 1.6rem; }
+.badge {
+    display: inline-block; padding: 1px 8px; border-radius: 8px; margin-inline-end: 4px;
+    font-size: 0.72rem; font-weight: 600; background: #ebf4ff; color: #1a365d;
+}
+.badge-rank { background: #2b6cb0; color: white; }
+.product-name {
+    font-weight: 600; line-height: 1.3; height: 2.6em; margin: 0.3rem 0;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.product-price { font-size: 1.25rem; font-weight: 700; }
+.product-meta { font-size: 0.8rem; opacity: 0.75; min-height: 1.3em; }
 footer { visibility: hidden; }
 section[data-testid="stSidebar"] > div {
     background: linear-gradient(180deg, #f7fafc 0%, #edf2f7 100%);
 }
 @media (max-width: 768px) {
-    .block-container { padding: 0.5rem !important; }
+    .block-container { padding: 3.5rem 0.8rem 1rem !important; }
 }
 </style>
 """
@@ -752,6 +1125,6 @@ def apply_rtl(lang: str):
 
     if lang == "ar":
         st.markdown(
-            '<style>.block-container{direction:rtl;text-align:right;}</style>',
+            '<style>.block-container,[data-testid="stDialog"]{direction:rtl;text-align:right;}</style>',
             unsafe_allow_html=True,
         )

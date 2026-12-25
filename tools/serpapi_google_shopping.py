@@ -1,6 +1,7 @@
 """SerpApi Google Shopping connector."""
 
 import hashlib
+import html
 import logging
 import os
 import re
@@ -10,6 +11,8 @@ from typing import Any
 import requests
 from dotenv import load_dotenv
 
+from config.brands import find_brands
+from config.settings import MAX_RESULTS_PER_PLATFORM, SERPAPI_ENGINE
 from models.product import Product
 
 
@@ -59,37 +62,42 @@ def _parse_shipping(result: dict[str, Any]) -> float | None:
     return None
 
 
+_SIZE = r"(\d+(?:[.,]\d+)?)(\s*)(tb|to|gb|go)\b"
+
+
+def _find_sizes(text: str) -> list[int]:
+    """Return sizes in GB. A spaced lowercase "to" is the English word, not teraoctets."""
+    sizes = []
+    for number, space, unit in re.findall(_SIZE, text, re.I):
+        if unit == "to" and space:
+            continue
+        value = float(number.replace(",", "."))
+        sizes.append(int(value * 1024) if unit.lower() in ("tb", "to") else int(value))
+    return sizes
+
+
 def _extract_specs(title: str) -> dict[str, Any]:
     specs: dict[str, Any] = {}
+    remaining = title
 
     ram_match = re.search(
-        r"(\d+)\s*(?:gb|go)\s*(?:ddr\d*\s*)?(?:ram|memory)",
-        title,
-        re.I,
-    )
-    if not ram_match:
-        ram_match = re.search(r"(?:ram|memory)\s*(?:of\s*)?(\d+)\s*(?:gb|go)", title, re.I)
+        r"(\d+)\s*(?:gb|go)\s*(?:de\s+)?(?:(?:lp)?ddr\w*\s*)?(?:ram|memory|mémoire)", title, re.I
+    ) or re.search(r"(?:ram|memory|mémoire)\s*(?:of\s*|de\s*|:\s*)?(\d+)\s*(?:gb|go)", title, re.I)
     if ram_match:
         specs["ram_gb"] = int(ram_match.group(1))
+        remaining = title[:ram_match.start()] + " " + title[ram_match.end():]
 
-    storage_matches = re.findall(
-        r"(\d+(?:\s*[.,]\s*\d+)?)\s*(tb|gb)\b",
-        title,
-        re.I,
-    )
-    if storage_matches:
-        storage_candidates = []
-        for size_text, unit in storage_matches:
-            size = float(size_text.replace(" ", "").replace(",", "."))
-            size_gb = int(size * 1024) if unit.lower() == "tb" else int(size)
-            storage_candidates.append(size_gb)
-        storage_gb = max(storage_candidates)
-        specs["storage_gb"] = storage_gb
+    sizes = _find_sizes(remaining)
+    if not ram_match and len(sizes) >= 2 and min(sizes) <= 64 and max(sizes) >= 4 * min(sizes):
+        specs["ram_gb"] = min(sizes)
+    if sizes and max(sizes) >= 16:
+        specs["storage_gb"] = max(sizes)
         specs["storage_type"] = "SSD" if re.search(r"\bssd\b", title, re.I) else None
 
     for cpu_pattern in (
-        r"(?:intel\s+)?core\s+(?:i\d|ultra\s*\d)[\w\s-]*",
-        r"amd\s+ryzen\s+\d[\w\s-]*",
+        r"(?:intel\s+)?core\s+(?:i\d|ultra\s*\d)[\w-]*",
+        r"(?:amd\s+)?ryzen\s+\d[\w-]*",
+        r"\bM[1-5](?:\s+(?:Pro|Max))?\b",
     ):
         cpu_match = re.search(cpu_pattern, title, re.I)
         if cpu_match:
@@ -99,12 +107,13 @@ def _extract_specs(title: str) -> dict[str, Any]:
     return specs
 
 
-def _extract_brand(title: str) -> str | None:
-    brands = ("HP", "Lenovo", "Dell", "Acer", "ASUS", "Apple", "MSI", "Samsung", "LG")
-    for brand in brands:
-        if re.search(rf"\b{re.escape(brand)}\b", title, re.I):
-            return "ASUS" if brand.upper() == "ASUS" else brand
-    return None
+def _extract_condition(title: str, second_hand: str | None) -> str:
+    text = f"{title} {second_hand or ''}"
+    if re.search(r"refurbished|reconditionn|renewed|generalüberholt|gereviseerd", text, re.I):
+        return "refurbished"
+    if second_hand or re.search(r"\bused\b|\boccasion\b|\bgebraucht|\btweedehands\b", text, re.I):
+        return "used"
+    return "new"
 
 
 def google_shopping_result_to_product(
@@ -129,23 +138,17 @@ def google_shopping_result_to_product(
         offer_id = hashlib.sha1(offer_id.encode("utf-8")).hexdigest()[:20]
 
     specs = _extract_specs(title)
-    brand = _extract_brand(title)
-
-    condition = "used" if re.search(r"\bused\b|\boccasion\b", title, re.I) else None
-    if re.search(r"\brefurbished\b|\breconditionné\b", title, re.I):
-        condition = "refurbished"
-    if condition is None:
-        condition = "new"
+    brands = find_brands(title)
 
     return Product(
         source="google_shopping",
         offer_id=f"GS-{offer_id}",
         name=title,
-        brand=brand,
+        brand=brands[0] if brands else None,
         model=title,
         price=price,
         currency=currency,
-        condition=condition,
+        condition=_extract_condition(title, result.get("second_hand_condition")),
         url=result.get("link") or result.get("product_link"),
         image_url=result.get("thumbnail"),
         specs=specs,
@@ -155,116 +158,127 @@ def google_shopping_result_to_product(
         review_score=result.get("rating"),
         shipping_cost=_parse_shipping(result),
         delivery_country=country,
+        detail_token=result.get("immersive_product_page_token"),
     )
 
 
-def search_google_shopping(
-    query: str,
-    category: str = "laptop",
-    country: str = "BE",
-    max_results: int = 20,
-) -> GoogleShoppingSearch:
+class SerpApiError(Exception):
+    """A search failed; the message is safe to show to the user."""
+
+    def __init__(self, message: str, status: str = "error"):
+        super().__init__(message)
+        self.status = status
+
+
+def _serpapi_get(params: dict[str, Any]) -> dict[str, Any]:
     api_key = os.getenv("SERPAPI_API_KEY") or os.getenv("SERP_API_KEY")
     if not api_key:
         logger.warning("SerpApi search skipped: no API key is configured.")
-        return GoogleShoppingSearch(
-            products=[],
+        raise SerpApiError(
+            "SerpApi API key is not configured. Add SERPAPI_API_KEY to your .env file; "
+            "no local demo products were used.",
             status="missing_key",
-            message=(
-                "SerpApi API key is not configured. Add SERPAPI_API_KEY to your .env file; "
-                "no local demo products were used."
-            ),
         )
-
-    country_code = country.lower()
-    language = "fr" if country_code in {"be", "fr"} else "nl" if country_code == "nl" else "de"
-    logger.info(
-        "SerpApi request: prompt=%r category=%s country=%s",
-        query,
-        category,
-        country_code,
-    )
 
     try:
         response = requests.get(
-            SERPAPI_SEARCH_URL,
-            params={
-                "api_key": api_key,
-                "engine": "google_shopping",
-                "q": f"{query} {category}".strip(),
-                "gl": country_code,
-                "hl": language,
-                "num": max_results,
-            },
-            timeout=20,
+            SERPAPI_SEARCH_URL, params={"api_key": api_key, **params}, timeout=30
         )
         response.raise_for_status()
         payload = response.json()
     except requests.HTTPError as exc:
         status_code = exc.response.status_code if exc.response is not None else None
         logger.error("SerpApi returned HTTP %s.", status_code or "unknown")
-        if status_code == 401:
-            message = "SerpApi rejected the API key (HTTP 401). Check SERPAPI_API_KEY in your .env file."
-        elif status_code == 403:
-            message = "SerpApi denied this request (HTTP 403). Check your account and API access."
-        elif status_code == 429:
-            message = "SerpApi request limit reached (HTTP 429). Check your account quota."
-        else:
-            message = (
-                f"SerpApi returned HTTP {status_code}. "
-                "Check your API key, account limits, and search settings."
-                if status_code
-                else "SerpApi returned an HTTP error. Check your API settings."
-            )
-        return GoogleShoppingSearch(
-            products=[],
-            status="error",
-            message=message,
-        )
+        messages = {
+            401: "SerpApi rejected the API key (HTTP 401). Check SERPAPI_API_KEY in your .env file.",
+            403: "SerpApi denied this request (HTTP 403). Check your account and API access.",
+            429: "SerpApi request limit reached (HTTP 429). Check your account quota.",
+        }
+        raise SerpApiError(messages.get(
+            status_code,
+            f"SerpApi returned HTTP {status_code or 'error'}. "
+            "Check your API key, account limits, and search settings.",
+        )) from None
     except requests.RequestException as exc:
         logger.error("SerpApi request failed: %s", type(exc).__name__)
-        return GoogleShoppingSearch(
-            products=[],
-            status="error",
-            message="Could not reach SerpApi. Check your connection and API settings.",
-        )
+        raise SerpApiError(
+            "Could not reach SerpApi. Check your connection and API settings."
+        ) from None
     except ValueError:
         logger.error("SerpApi returned invalid JSON.")
-        return GoogleShoppingSearch(
-            products=[],
-            status="error",
-            message="SerpApi returned an invalid response.",
-        )
+        raise SerpApiError("SerpApi returned an invalid response.") from None
 
     if not isinstance(payload, dict):
-        logger.error("SerpApi returned an unexpected response type.")
-        return GoogleShoppingSearch(
-            products=[],
-            status="error",
-            message="SerpApi returned an unexpected response.",
-        )
+        raise SerpApiError("SerpApi returned an unexpected response.")
     if payload.get("error"):
+        if "hasn't returned any results" in str(payload["error"]):
+            return {}
         logger.error("SerpApi rejected the search request.")
-        return GoogleShoppingSearch(
-            products=[],
-            status="error",
-            message="SerpApi rejected the search. Check your API key and account limits.",
-        )
+        raise SerpApiError("SerpApi rejected the search. Check your API key and account limits.")
+    return payload
 
-    currency = "EUR"
+
+def search_google_shopping(
+    query: str, country: str = "BE", max_results: int = MAX_RESULTS_PER_PLATFORM
+) -> GoogleShoppingSearch:
+    country_code = country.lower()
+    language = "fr" if country_code in {"be", "fr"} else "nl" if country_code == "nl" else "de"
+    logger.info("SerpApi request: query=%r country=%s", query, country_code)
+    try:
+        payload = _serpapi_get({
+            "engine": SERPAPI_ENGINE, "q": query, "gl": country_code, "hl": language,
+        })
+    except SerpApiError as exc:
+        return GoogleShoppingSearch(products=[], status=exc.status, message=str(exc))
+
     products = [
         product
         for item in payload.get("shopping_results", [])
         if isinstance(item, dict)
-        if (product := google_shopping_result_to_product(item, country, currency)) is not None
-    ]
+        if (product := google_shopping_result_to_product(item, country)) is not None
+    ][:max_results]
     if not products:
-        logger.info("SerpApi search completed with no usable product results.")
         return GoogleShoppingSearch(
             products=[],
             status="no_results",
             message="SerpApi returned no usable Google Shopping products for this search.",
         )
-    products = products[:max_results]
     logger.info("SerpApi search returned %d usable products.", len(products))
     return GoogleShoppingSearch(products=products, status="live")
+
+
+def fetch_product_page(token: str) -> dict[str, Any]:
+    """Return images, specs, reviews and sellers for one product. Raises SerpApiError."""
+    data = _serpapi_get({
+        "engine": "google_immersive_product", "page_token": token,
+    }).get("product_results") or {}
+    about = data.get("about_the_product") or {}
+
+    stores = [
+        {
+            "name": store.get("name"),
+            "url": store.get("link"),
+            "price": store.get("extracted_price"),
+            "shipping": store.get("shipping_extracted"),
+            "total": store.get("extracted_total") or store.get("extracted_price"),
+            "offers": store.get("details_and_offers") or [],
+        }
+        for store in data.get("stores", [])
+        if store.get("extracted_price") is not None
+    ]
+    return {
+        "title": data.get("title"),
+        "images": data.get("thumbnails", [])[:5],
+        "description": html.unescape(about.get("description") or ""),
+        "features": [
+            {"title": html.unescape(str(f.get("title", ""))), "value": html.unescape(str(f.get("value", "")))}
+            for f in about.get("features", [])
+        ],
+        "rating": data.get("rating"),
+        "review_count": data.get("reviews"),
+        "reviews": [
+            {key: review.get(key) for key in ("title", "text", "rating", "source", "date")}
+            for review in data.get("user_reviews", [])[:5]
+        ],
+        "stores": sorted(stores, key=lambda s: s["total"]),
+    }

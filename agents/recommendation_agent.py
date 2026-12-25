@@ -1,27 +1,6 @@
-"""Step 6 — Recommendation Agent: explain the ranking to the user.
-
-Uses an LLM to produce rich, personalized explanations when available;
-falls back to template-based reasons otherwise.
-"""
-
-import logging
+"""Step 7 — Recommendation Agent: turn the ranking into explained, displayable results."""
 
 from models.product import ScoredProduct, FilterResult
-from tools.llm_client import chat_completion
-
-logger = logging.getLogger(__name__)
-
-RECOMMENDATION_PROMPT = """\
-You are a shopping advisor. Given a ranked list of products with their scores,
-write a brief, helpful recommendation summary in 2-3 sentences per product.
-
-For each product, mention:
-- Why it ranked where it did (what scores are strong/weak)
-- Its goal compliance (did it meet the budget and spec goals?)
-- Who this product is best suited for
-
-Be concise and practical. Write in the same language as the user's query.
-Do NOT use markdown. Return one paragraph per product, separated by "---"."""
 
 
 class RecommendationAgent:
@@ -31,14 +10,12 @@ class RecommendationAgent:
         self,
         ranked: list[ScoredProduct],
         rejected: list[FilterResult],
-        raw_query: str = "",
     ) -> dict:
-        llm_explanations = self._try_llm_explanations(ranked, raw_query)
-
         recommendations = []
-        for i, item in enumerate(ranked):
+        for item in ranked:
             p = item.product
             rec = {
+                "offer_id": p.offer_id,
                 "rank": item.rank,
                 "name": p.name,
                 "brand": p.brand,
@@ -52,6 +29,20 @@ class RecommendationAgent:
                 "seller_name": p.seller_name,
                 "url": p.url,
                 "image_url": p.image_url,
+                "detail_token": p.detail_token,
+                "condition": p.condition,
+                "review_score": p.review_score,
+                "review_count": p.review_count,
+                "shipping_cost": p.shipping_cost,
+                "specs": {
+                    "ram_gb": p.ram_gb,
+                    "storage_gb": p.storage_gb,
+                    "storage_type": p.storage_type,
+                    "cpu": p.cpu,
+                    "battery_hours": p.battery_hours,
+                },
+                "unknown_criteria": item.unknown_criteria,
+                "collected_at": p.collected_at.isoformat(),
                 "breakdown": {
                     "price": item.breakdown.price_score,
                     "performance": item.breakdown.performance_score,
@@ -69,11 +60,7 @@ class RecommendationAgent:
                     "total_penalty": item.goal.total_penalty,
                 },
                 "missing_data": p.missing_fields,
-                "why": (
-                    llm_explanations[i]
-                    if llm_explanations and i < len(llm_explanations)
-                    else self._build_reason(item)
-                ),
+                "why": self._build_reason(item),
             }
             recommendations.append(rec)
 
@@ -92,40 +79,6 @@ class RecommendationAgent:
             "total_found": len(ranked) + len(rejected),
             "total_eligible": len(ranked),
         }
-
-    def _try_llm_explanations(
-        self, ranked: list[ScoredProduct], raw_query: str
-    ) -> list[str] | None:
-        if not ranked or not raw_query:
-            return None
-
-        product_summaries = []
-        for item in ranked:
-            p = item.product
-            price = p.total_price if p.total_price is not None else p.price
-            summary = (
-                f"#{item.rank} {p.name} — {price:.0f} EUR, "
-                f"score={item.total_score:.1f}/100, "
-                f"goal={item.goal.goal_score:.0f}/100 "
-                f"(budget {'OK' if item.goal.meets_budget else 'OVER'}), "
-                f"price={item.breakdown.price_score:.0f}, "
-                f"perf={item.breakdown.performance_score:.0f}, "
-                f"reviews={item.breakdown.reviews_score:.0f}"
-            )
-            product_summaries.append(summary)
-
-        user_msg = (
-            f"User query: {raw_query}\n\n"
-            f"Ranked products:\n" + "\n".join(product_summaries)
-        )
-
-        response = chat_completion(RECOMMENDATION_PROMPT, user_msg, max_tokens=1500)
-        if response is None:
-            return None
-
-        explanations = [part.strip() for part in response.split("---") if part.strip()]
-        logger.info("LLM generated %d recommendation explanations.", len(explanations))
-        return explanations
 
     def _build_reason(self, item: ScoredProduct) -> str:
         parts = []

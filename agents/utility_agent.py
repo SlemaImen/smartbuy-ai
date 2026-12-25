@@ -2,7 +2,10 @@
 
 from models.customer_request import CustomerRequest
 from models.product import NormalizedProduct, ScoredProduct, ScoreBreakdown, FilterResult
-from config.scoring_weights import get_weights
+
+# A criterion nobody provides is ignored; one that only this product lacks counts as
+# neutral, so an offer without data neither wins by default nor is sunk by it.
+MISSING_DATA_SCORE = 50.0
 
 
 class UtilityAgent:
@@ -23,21 +26,23 @@ class UtilityAgent:
         if not products:
             return []
 
+        known_by_product = [self._known_criteria(p) for p in products]
+        usable = set().union(*known_by_product)
+        usable_weight = sum(weights[c] for c in usable)
+
         scored: list[ScoredProduct] = []
-        for product in products:
+        for product, known in zip(products, known_by_product):
             breakdown = self._compute_breakdown(product, products, request)
-            total = (
-                weights["price"] * breakdown.price_score
-                + weights["performance"] * breakdown.performance_score
-                + weights["reviews"] * breakdown.reviews_score
-                + weights["battery"] * breakdown.battery_score
-                + weights["warranty"] * breakdown.warranty_score
+            total = sum(
+                weights[c] * (getattr(breakdown, f"{c}_score") if c in known else MISSING_DATA_SCORE)
+                for c in usable
             )
             scored.append(
                 ScoredProduct(
                     product=product,
-                    total_score=round(total, 2),
+                    total_score=round(total / usable_weight, 2) if usable_weight else 0.0,
                     breakdown=breakdown,
+                    unknown_criteria=[c for c in weights if c not in known],
                 )
             )
 
@@ -48,6 +53,19 @@ class UtilityAgent:
             scored[0].positioning = "Best overall value"
         self._assign_positioning(scored)
         return scored
+
+    @staticmethod
+    def _known_criteria(p: NormalizedProduct) -> set[str]:
+        known = {"price"}
+        if p.ram_gb is not None or p.storage_gb is not None:
+            known.add("performance")
+        if p.review_score is not None:
+            known.add("reviews")
+        if p.battery_hours is not None:
+            known.add("battery")
+        if p.warranty_months is not None:
+            known.add("warranty")
+        return known
 
     def _compute_breakdown(
         self,
@@ -76,6 +94,8 @@ class UtilityAgent:
         return round(100 * (1 - (total - min_p) / (max_p - min_p)), 2)
 
     def _score_performance(self, p: NormalizedProduct, all_p: list[NormalizedProduct]) -> float:
+        if p.ram_gb is None and p.storage_gb is None:
+            return 0.0
         ram = p.ram_gb or 0
         storage = p.storage_gb or 0
         perf = ram * 2 + storage * 0.1

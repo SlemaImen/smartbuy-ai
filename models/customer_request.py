@@ -1,6 +1,10 @@
 """Pydantic models for parsing and validating customer requests."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
+
+Priority = Literal["price", "performance", "reviews", "battery", "warranty"]
 
 
 class HardConstraints(BaseModel):
@@ -28,7 +32,13 @@ class CustomerRequest(BaseModel):
     """Structured representation of a customer's natural-language query."""
 
     raw_query: str = Field(..., description="Original user query")
-    category: str = Field("laptop", description="Product category")
+    search_terms: str | None = Field(None, description="Short query sent to the shopping search")
+    category: str = Field("other", description="Product category, e.g. laptop, smartphone, headphones")
     hard_constraints: HardConstraints = Field(default_factory=HardConstraints)
     preferences: Preferences = Field(default_factory=Preferences)
+    priorities: list[Priority] = Field(
+        default_factory=list, description="Criteria the user stressed; their weight is boosted"
+    )
+    brands: list[str] = Field(default_factory=list, description="Accepted brands; empty means any")
+    excluded_brands: list[str] = Field(default_factory=list)
     use_case: str | None = Field(None, description="Intended use, e.g. programming, gaming")

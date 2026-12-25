@@ -51,11 +51,22 @@ class RuleBasedAgent:
                     f"Delivery not available: {product.delivery_country} != {constraints.delivery_country}"
                 )
 
+        if request.brands and not self._matches(product, request.brands):
+            reasons.append(f"Brand mismatch: {product.brand or '?'} != {', '.join(request.brands)}")
+        if request.excluded_brands and self._matches(product, request.excluded_brands):
+            reasons.append(f"Excluded brand: {product.brand or product.name[:30]}")
+
         return FilterResult(
             product=product,
             eligible=len(reasons) == 0,
             rejection_reasons=reasons,
         )
+
+    @staticmethod
+    def _matches(product: NormalizedProduct, brands: list[str]) -> bool:
+        known = (product.brand or "").lower()
+        name = product.name.lower()
+        return any(b.lower() == known or b.lower() in name for b in brands)
 
     def filter_all(
         self, products: list[NormalizedProduct], request: CustomerRequest

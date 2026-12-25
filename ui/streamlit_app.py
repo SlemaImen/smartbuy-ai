@@ -6,6 +6,8 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import streamlit as st
+from agents.shopping_assistant import ConversationState, Reply
+from ui.components import plain, product_grid
 from ui.translations import (
     t, init_session, lang_selector, SHARED_CSS, apply_rtl,
 )
@@ -38,12 +40,10 @@ apply_rtl(lang)
 
 with st.sidebar:
     st.markdown("### 🛒 SmartBuy AI")
-    st.caption("v1.0 MVP")
     lang = lang_selector("lang_home")
     st.markdown("---")
-    prefs = st.session_state.preferences
-    st.markdown(f"**{t('country', lang)} :** {prefs['country']}")
-    st.markdown(f"**{t('currency', lang)} :** {prefs['currency']}")
+    store = st.session_state.store
+    st.markdown(f"**{t('country', lang)} :** {store.preferences().get('country', 'BE')}")
     st.markdown("---")
     st.caption("Powered by Goal-Based & Utility-Based Agents")
 
@@ -57,45 +57,63 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
+# ── Ask ─────────────────────────────────────────────────────────────────────
+
+ASSISTANT_PAGE = "pages/1_Assistant_AI.py"
+
+with st.form("ask", border=False):
+    question, submit = st.columns([5, 1], vertical_alignment="bottom")
+    text = question.text_input(
+        t("assistant_title", lang), placeholder=t("search_placeholder", lang),
+        label_visibility="collapsed",
+    )
+    if submit.form_submit_button("🔍", width="stretch") and text.strip():
+        st.session_state.pending_prompt = text.strip()
+        st.switch_page(ASSISTANT_PAGE)
+
 # ── Feature cards ───────────────────────────────────────────────────────────
 
-cols = st.columns(3)
 cards = [
-    ("🤖", t("assistant_ai", lang), t("assistant_desc", lang)),
-    ("📊", t("comparison", lang), t("comparison_desc", lang)),
-    ("⚙️", t("preferences", lang), t("preferences_desc", lang)),
+    ("🤖", "assistant_ai", "assistant_desc", ASSISTANT_PAGE),
+    ("📊", "comparison", "comparison_desc", "pages/2_Comparaison.py"),
+    ("⚙️", "preferences", "preferences_desc", "pages/3_Preferences.py"),
 ]
-for col, (icon, title, desc) in zip(cols, cards):
-    with col:
-        st.markdown(
-            f'<div class="stat-card">'
-            f'<div style="font-size:2rem;">{icon}</div>'
-            f'<div style="font-weight:600;margin:0.4rem 0;">{title}</div>'
-            f'<div style="font-size:0.82rem;color:#666;">{desc}</div></div>',
-            unsafe_allow_html=True,
-        )
+for column, (icon, title, description, page) in zip(st.columns(3), cards):
+    with column, st.container(border=True, height=150):
+        st.page_link(page, label=f"**{t(title, lang)}**", icon=icon)
+        st.caption(t(description, lang))
 
-st.markdown("")
+# ── Favorites ───────────────────────────────────────────────────────────────
+
+favorites = store.favorites()
+if favorites:
+    st.subheader(t("favorites", lang))
+    product_grid(favorites[:3], lang, "home_fav")
 
 # ── Recent searches ─────────────────────────────────────────────────────────
 
-history = st.session_state.search_history
+history = store.history()
 if history:
     st.subheader(t("recent_searches", lang))
-    for i, h in enumerate(reversed(history[-5:])):
-        c1, c2 = st.columns([5, 1])
-        with c1:
-            st.markdown(f"**{h['query'][:80]}**")
-            st.caption(
-                f"{h.get('total_found', 0)} {t('results', lang)} · "
-                f"{h.get('total_eligible', 0)} {t('eligible', lang)} · "
-                f"{h.get('date', '')}"
-            )
-        with c2:
-            if st.button(t("review", lang), key=f"reopen_{i}"):
-                st.session_state.current_result = h.get("result")
-                st.session_state.current_query = h["query"]
-                st.session_state.page_num = 0
+    for i, search in enumerate(history):
+        info, action = st.columns([5, 1])
+        info.markdown(f"**{plain(search['query'][:80])}**")
+        info.caption(
+            f"{search['result']['total_found']} {t('results', lang)} · "
+            f"{search['result']['total_eligible']} {t('eligible', lang)} · {search['date']}"
+        )
+        if action.button(t("review", lang), key=f"reopen_{i}", width="stretch"):
+            state = ConversationState()
+            state.load_result(search["result"])
+            st.session_state.chat_state = state
+            st.session_state.chat_log = [
+                {"role": "user", "text": search["query"]},
+                {"role": "assistant", "reply": Reply(
+                    products=search["result"]["recommendations"], result=search["result"],
+                )},
+            ]
+            st.session_state.current_result = search["result"]
+            st.switch_page(ASSISTANT_PAGE)
 else:
     st.info(t("no_search_yet", lang))
 

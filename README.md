@@ -1,6 +1,6 @@
 # SmartBuy AI
 
-Intelligent online shopping assistant that compares Google Shopping offers from different retailers using a **Goal-Based Agent** (penalty scoring), a **Rule-Based Agent** (eligibility filter), and a **Utility-Based Agent** (scoring & ranking) — inspired by the Goal & Utility-Based decision-making pattern.
+A personal shopping assistant you talk to: it asks what matters, searches live offers, shows them with images, refines on request and remembers your favorites. It compares Google Shopping offers from different retailers using a **Goal-Based Agent** (penalty scoring), a **Rule-Based Agent** (eligibility filter), and a **Utility-Based Agent** (scoring & ranking) — inspired by the Goal & Utility-Based decision-making pattern.
 
 ## Project Structure
 
@@ -14,14 +14,17 @@ smartbuy-ai/
 │   ├── customer_request.py         # Pydantic: query → structured criteria
 │   └── product.py                  # Pydantic: Product → Normalized → Scored
 ├── agents/
-│   ├── request_analyzer.py         # Step 1: NL query parsing (LLM + regex fallback)
+│   ├── shopping_assistant.py       # Conversation: Claude + tools, keyword fallback
+│   ├── product_research_agent.py   # On-demand specs, reviews and other sellers
+│   ├── request_analyzer.py         # Step 1: NL query parsing (Claude + regex fallback)
 │   ├── rule_based_agent.py         # Step 4: hard-constraint filter
 │   ├── goal_based_agent.py         # Step 5: penalty-based goal scoring
 │   ├── utility_agent.py            # Step 6: utility scoring & ranking
-│   └── recommendation_agent.py     # Step 7: LLM-powered explanations
+│   └── recommendation_agent.py     # Step 7: explained results
 ├── tools/
 │   ├── serpapi_google_shopping.py  # Live Google Shopping via SerpApi
-│   ├── llm_client.py               # OpenAI-compatible LLM client
+│   ├── llm_client.py               # Claude client (official Anthropic SDK)
+│   ├── memory_store.py             # Favorites, history, preferences (SQLite)
 │   └── product_normalizer.py       # Step 3: normalization & dedup
 ├── graph/
 │   └── shopping_workflow.py        # Pipeline orchestration
@@ -32,11 +35,14 @@ smartbuy-ai/
 │   └── test_normalizer.py          # Normalizer tests
 ├── ui/
 │   ├── streamlit_app.py            # Dashboard / home page
-│   ├── translations.py             # i18n: FR, EN, AR, DE translations
+│   ├── components.py               # Product cards, details, comparison
+│   ├── translations.py             # i18n: FR, EN, AR, DE
 │   └── pages/
-│       ├── 1_Assistant_AI.py       # AI search assistant (chat, pagination, charts)
-│       ├── 2_Comparaison.py        # Side-by-side product comparison
-│       └── 3_Preferences.py        # Scoring weights & delivery preferences
+│       ├── 1_Assistant_AI.py       # Chat with product cards and analysis
+│       ├── 2_Comparaison.py        # Side-by-side comparison
+│       ├── 3_Preferences.py        # Country, criteria weights, memory
+│       └── 4_Favoris.py            # Saved products
+├── data/smartbuy.db                # Local memory, created on first run (not in git)
 └── requirements.txt
 ```
 
@@ -66,8 +72,8 @@ Copy `.env.example` to `.env` and add your keys. Never put real keys in `.env.ex
 Copy-Item .env.example .env
 # Edit .env and set:
 #   SERPAPI_API_KEY   — required, for Google Shopping search (https://serpapi.com/manage-api-key)
-#   OPENAI_API_KEY    — optional, enables LLM-powered request analysis & recommendations
-#   MODEL_ID          — optional, defaults to gpt-4o-mini
+#   ANTHROPIC_API_KEY — optional, enables the conversational assistant (https://platform.claude.com)
+#   ANTHROPIC_MODEL   — optional, defaults to claude-opus-5-6
 ```
 
 ### 3. Run the app
@@ -86,10 +92,10 @@ pytest tests/ -v
 ### 4. Use it
 
 1. Open **http://localhost:8501** in your browser
-2. Type a product query in natural language (French or English), for example:
-   > *Je cherche un ordinateur portable neuf pour programmer, avec au moins 16 Go de RAM, un SSD de 512 Go minimum, une bonne autonomie et un budget maximal de 1 000 €. Livraison en Belgique.*
-3. Click **Search** — the app queries Google Shopping, filters, scores, and ranks results
-4. Review the comparison table, utility chart, goal compliance table, and detailed product cards
+2. Describe what you need, in French, English, German or Arabic, for example:
+   > *Je cherche un ordinateur portable pour programmer, 16 Go de RAM, max 1000 euros.*
+3. Refine by talking: "moins cher", "plutôt Lenovo", "compare le 1 et le 3"
+4. Open **Details** for specs, reviews and other sellers, or click the heart to save a product
 
 The connector uses the `google_shopping` engine and maps its `shopping_results` into the project product model. Results are live retailer offers surfaced by Google Shopping; they are not generated from a local product catalog. If the key is missing, SerpApi fails, or no usable offers are found, the app returns a clear message and does not use local demo products. Seller names and links are shown with results.
 
@@ -136,7 +142,7 @@ User Query
 6. Utility-Based Agent → multi-criteria weighted ranking
     │
     ▼
-7. Recommendation Agent (LLM or template) → explained results
+7. Recommendation Agent → explained results
 ```
 
 ### Agent details
@@ -147,37 +153,24 @@ User Query
 | **Goal-Based Agent** | Goal-based | Computes penalty scores proportional to how far a product deviates from each goal. Products that meet all goals score 100/100; violations reduce the score. Uses a configurable `penalty_factor` (default 0.5). |
 | **Utility-Based Agent** | Utility-based | Ranks eligible products by weighted multi-criteria scoring: price, performance, reviews, battery, warranty. Weights are adjustable per category and user preference. |
 
-### LLM integration
+### Conversation
 
-When `OPENAI_API_KEY` is set in `.env`, the pipeline uses an LLM (OpenAI-compatible API) for:
-- **Request analysis** — smarter extraction of budget, specs, use case, and automatic priority weight adjustment
-- **Recommendations** — natural language explanations per product (why it ranked there, goal compliance, who it suits)
+`ShoppingAssistant` runs a tool loop with Claude: `search_products` (the pipeline above), `ask_clarification`, `get_product_details`, `compare_products`, `save_favorite` and `remember_preference`. Claude leads the dialogue; prices, eligibility and scores always come from the agents above. The loop is limited to 6 turns per message, and a request declined by a safety classifier is retried on another Claude model.
 
-Without an API key, everything falls back to deterministic regex/template logic — the app works fully offline.
+Without `ANTHROPIC_API_KEY`, or if Claude fails, a keyword mode handles searches, follow-ups, comparison and details. Search always needs a SerpApi key and an internet connection.
 
-## Multi-Page UI
+### Scoring with missing data
 
-The Streamlit interface is split into four pages:
+Google Shopping rarely provides battery life, warranty or shipping. A criterion no offer provides is ignored. If only some offers lack it, they get a neutral 50/100 for it. The UI shows "not provided".
 
-| Page | Description |
-|------|-------------|
-| **Dashboard** (`streamlit_app.py`) | Home page with hero banner, feature overview, recent searches, and how-it-works summary |
-| **Assistant AI** (`pages/1_Assistant_AI.py`) | Conversational search: chat bubbles, progress bar, paginated product cards with score bars, 4 tabs (Recommendations, Comparison table, Charts, Rejected) |
-| **Comparaison** (`pages/2_Comparaison.py`) | Side-by-side product comparison with metrics, score breakdown, goal compliance, and trade-off summary |
-| **Preferences** (`pages/3_Preferences.py`) | Adjustable scoring weights (price, performance, reviews, battery, warranty), delivery country, and currency |
+What the user says in a message wins over saved preferences, which win over the defaults. A criterion the user stresses ("cheap", "long battery life") counts double before normalization.
+
+### Cost and privacy
+
+- One search uses one SerpApi request; opening the details of a product uses one more, once per session.
+- Claude usage is billed to your Anthropic account. Messages, saved notes and search results are sent to Anthropic, and Claude Opus 5.6 requires 30-day data retention. Search terms are sent to SerpApi.
+- Favorites, history and preferences stay in `data/smartbuy.db`. The app has a single local profile: do not host it for several users as is. **Preferences > Memory** erases everything.
 
 ### Translation (i18n)
 
-The UI supports **4 languages**: French, English, Arabic, and German. A language selector appears in the sidebar of every page. Switching language translates all labels, buttons, placeholders, progress messages, and tab titles instantly.
-
-Arabic triggers automatic **right-to-left (RTL)** layout via injected CSS.
-
-All translations are centralized in `ui/translations.py` (~120 keys). To add a language, add a new column to the `T` dictionary and register the display name in `LANGUAGES`.
-
-### Pagination
-
-Product results in the Assistant page are paginated. The user can choose 3, 5, 10, or 20 items per page via a sidebar slider. Navigation buttons (first, previous, next, last) appear above and below the product cards.
-
-### Responsive Design
-
-Pages use CSS `clamp()` for font sizes, flexible grid columns, and media queries for screens under 768px.
+All texts are in `ui/translations.py`. Arabic switches the layout to right-to-left. To add a language, add it to `LANGUAGES` and to each entry of `T`.
