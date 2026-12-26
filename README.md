@@ -1,6 +1,6 @@
 # SmartBuy AI
 
-A personal shopping assistant you talk to: it asks what matters, searches live offers, shows them with images, refines on request and remembers your favorites. It is a multi-agent system: [LangGraph](https://github.com/langchain-ai/langgraph) runs the workflow, seven specialized [SmolAgents](https://github.com/huggingface/smolagents) agents do the work, and rule-based, goal-based and utility-based engines compute every price check and score.
+A personal shopping assistant you talk to: it asks what matters, searches live offers, shows them with images, refines on request and remembers your favorites. It is a multi-agent system: [LangGraph](https://github.com/langchain-ai/langgraph) runs the workflow, nine specialized [SmolAgents](https://github.com/huggingface/smolagents) agents do the work, and rule-based, goal-based and utility-based engines compute every price check and score.
 
 ## Project Structure
 
@@ -15,6 +15,8 @@ smartbuy-ai/
 │   ├── evaluation_agent.py         # Goal penalties and utility scores
 │   ├── comparison_agent.py         # Strengths, weaknesses, price gap
 │   ├── research_agent.py           # Specs, reviews, other sellers (on demand)
+│   ├── trust_agent.py              # Seller, reviews, warranty, returns (on demand)
+│   ├── price_agent.py              # Recorded prices, checked again on request
 │   └── recommendation_agent.py     # Final ranking, notable products, written advice
 ├── orchestration/
 │   ├── graph.py                    # LangGraph workflow: branches, parallel searches, loops, pauses
@@ -34,6 +36,9 @@ smartbuy-ai/
 │   ├── utility_agent.py            # Utility scoring engine
 │   ├── product_evaluation.py       # Goal and utility engines combined
 │   ├── product_comparison.py       # Comparison and best value for money
+│   ├── smart_value.py              # Optional score: match, quality, price, trust, reviews
+│   ├── trust_analysis.py           # Facts of the source, signals, missing information
+│   ├── price_analysis.py           # Lowest, highest, verdict from recorded prices
 │   ├── product_research_agent.py   # Product page, cached
 │   ├── recommendation_builder.py   # Displayable results
 │   └── advice.py                   # Text templates, check of model-written text
@@ -41,7 +46,7 @@ smartbuy-ai/
 │   ├── shopping_tools.py           # @tool functions given to the agents
 │   ├── llm_client.py               # Claude and OpenAI-compatible models
 │   ├── serpapi_google_shopping.py  # Live Google Shopping via SerpApi
-│   ├── memory_store.py             # Favorites, history, preferences (SQLite)
+│   ├── memory_store.py             # Favorites, prices, targets, history, preferences (SQLite)
 │   └── product_normalizer.py       # Normalization and deduplication
 ├── models/
 │   ├── agent_contracts.py          # AgentReport, OrchestrationPlan, ShoppingResponse...
@@ -54,6 +59,7 @@ smartbuy-ai/
 │   ├── test_orchestrator.py        # Delegation, fallbacks, full workflow
 │   ├── test_workflow_graph.py      # Parallel searches, widening, validation, resuming
 │   ├── test_shopping_assistant.py  # Conversation, with a simulated model
+│   ├── test_insights.py            # Trust, prices, optional score and their pages
 │   ├── test_ui_pages.py            # Interface (all pages, 4 languages)
 │   └── ...                         # Engines, normalizer, SerpApi
 ├── .streamlit/config.toml          # Theme: colors, font, corners
@@ -63,14 +69,17 @@ smartbuy-ai/
 │   ├── agent_view.py               # The agent's identity, live work and findings
 │   ├── search.py                   # Search form, filters and sorting
 │   ├── components.py               # Product cards, score, details, comparison table
+│   ├── insights.py                 # Trust assessment and price history
 │   ├── explanations.py             # "Why this product?" from the agents' scores
 │   ├── styles.css                  # Design system and responsive rules
 │   └── views/
 │       ├── 0_Decouvrir.py          # Search with filters, ranked results
 │       ├── 1_Assistant_AI.py       # Home: the conversation with the agent
 │       ├── 2_Comparaison.py        # Side-by-side comparison (2 to 4 products)
-│       ├── 3_Preferences.py        # Country, criteria weights, memory
-│       └── 4_Favoris.py            # Saved products
+│       ├── 3_Preferences.py        # Budget, brands, merchants, ranking method, memory
+│       ├── 4_Suivi_des_prix.py     # Saved products, recorded prices, targets
+│       ├── 5_Recommandations.py    # Best match, value, budget and quality, with limits
+│       └── 6_Confiance.py          # Seller and reviews: known, assessed, missing
 ├── data/                           # Local memory and saved progress, created on first run (not in git)
 └── requirements.txt
 ```
@@ -126,7 +135,8 @@ pytest tests/ -v
 3. Follow the agents at work, and answer when SmartBuy asks a question or needs your agreement
 4. Refine by talking: "moins cher", "plutôt Lenovo", "compare le 1 et le 3"
 5. Open **Details** for specs, reviews and other sellers, or click the heart to save a product
-6. Prefer filters? Use **Discover**, then **Compare** 2 to 4 products
+6. Ask "le vendeur du 1 est-il fiable ?" or "historique des prix du 1", or open **Trust** and **Price watch**
+7. Prefer filters? Use **Discover**, then **Compare** 2 to 4 products
 
 The connector uses the `google_shopping` engine and maps its `shopping_results` into the project product model. Results are live retailer offers surfaced by Google Shopping; they are not generated from a local product catalog. If the key is missing, SerpApi fails, or no usable offers are found, the app returns a clear message and does not use local demo products. Seller names and links are shown with results.
 
@@ -165,7 +175,7 @@ flowchart TD
     MS --> FI[Filtering Agent]
     FI -->|all excluded, a small change helps| X[/relax: waits for a yes/] --> FI
     FI --> E[Evaluation Agent] --> C[Comparison Agent] --> W[Recommendation Agent] --> Z([Response])
-    R --> C & D[Research Agent]
+    R --> C & D[Research, Trust or Price Agent]
     D --> W
 ```
 
@@ -192,6 +202,8 @@ The first node makes a plan. The graph then calls the agents in order and checks
 | "compare the best smartphones under 400" | the same, with comparison before recommendation |
 | "compare 1 and 3" (on screen) | comparison → recommendation* |
 | "reviews of number 2" | research → recommendation* |
+| "is the seller of number 1 reliable?" | trust → recommendation* |
+| "price history of 1" | price → recommendation* |
 | "which one has the most RAM?" | recommendation* |
 | "thanks", missing budget | none: direct answer or one question |
 
@@ -210,7 +222,7 @@ The first node makes a plan. The graph then calls the agents in order and checks
 | Planner | `LLMAgent` | 1, for the plan |
 | Preference | `HybridAgent` | 1 |
 | Recommendation | `HybridAgent` | 1, in a conversation |
-| Search, filtering, evaluation, comparison, research | `RuleAgent` | 0 |
+| Search, filtering, evaluation, comparison, research, trust, price | `RuleAgent` | 0 |
 
 `PolicyModel` is a SmolAgents `Model` whose next call is decided by Python: these agents keep the SmolAgents loop and error handling without paying for a model. `CodeAgent` is deliberately not used, because it would run model-written code after reading third-party text.
 
@@ -233,15 +245,25 @@ Google Shopping rarely provides battery life, warranty or shipping. A criterion 
 
 What the user says in a message wins over saved preferences, which win over the defaults. A criterion the user stresses ("cheap", "long battery life") counts double before normalization.
 
+### Optional Smart Value score
+
+**Preferences > Ranking method** replaces the default ranking with a second formula, still computed in Python with adjustable weights: requirement match 35 %, quality 20 %, total price 20 %, seller trust 15 %, reviews 10 %. It runs after the usual engines, on the same eligible offers. An undocumented wish counts for half, and seller trust is only known once a product page has been read. Preferred brands and merchants count in the requirement match; they never exclude an offer.
+
+### Trust and prices
+
+- **Trust** separates what the source says (seller rating, stock, delivery, returns, warranty) from SmartBuy's own signals, which follow fixed rules, and lists what is missing. It never calls an offer a fraud.
+- **Price watch** only uses prices really seen: in a search, when a product is saved, or with "Check the price now". Below 3 records over 7 days it gives no verdict. There is no forecast.
+- Alerts are checked while the app is open; nothing runs in the background. Prices are compared for the same seller, without shipping.
+
 ### Cost and privacy
 
-- One search uses one SerpApi request, up to three when several shops or brands are named, and as many again if nothing is found; opening the details of a product uses one more, once per session.
+- One search uses one SerpApi request, up to three when several shops or brands are named, and as many again if nothing is found; opening the details of a product or checking its seller uses one more, once per session for both. Each "Check the price now" uses one.
 - A conversation message costs up to 3 model calls (a few more when an answer is invalid), a search from Discover 1. They are billed by the provider you configure, which receives your messages, saved notes and search results. Claude Opus 5.6 requires 30-day data retention. Search terms are sent to SerpApi.
 - Favorites, history and preferences stay in `data/`, with the unfinished conversations. The app has a single local profile: do not host it for several users as is. **Preferences > Memory** erases everything.
 
 ### Interface
 
-- Green marks actions, violet marks what the AI produced (score, explanation), amber marks ratings.
+- Teal marks actions and what the agents produced, amber marks ratings and points to check.
 - A filter wins over the text of the search, which wins over saved preferences.
 - Sorting only changes the display order: ranks and scores stay those of the agents. Scores compare products of the same search only.
 - The grid shows 3 columns on desktop, 2 on tablet and 1 on phones.

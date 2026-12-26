@@ -46,7 +46,7 @@ def advice_html(product: dict, labels: list[str]) -> str:
         f'<h3>{escape(product["name"])}</h3><div class="product-price">{product["total_price"]:.2f} EUR</div>'
         f'<div class="product-meta">{seller}</div></div>{score_ring(product["score"], lang)}</div>'
         f'<div class="advice-grid">{section(t("advantages", lang), plus, "plus", "+")}'
-        f'{section(t("drawbacks", lang), minus or [t("no_drawback", lang)], "minus", "−")}'
+        f'{section(t("drawbacks", lang), minus, "minus", "−") or section(t("drawbacks", lang), [t("no_drawback", lang)], "unknown", "·")}'
         f'{section(t("best_for", lang), [use], "use", "→")}'
         f'{section(t("trust_missing", lang), missing, "unknown", "?")}</div></div></div>'
     )

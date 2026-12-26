@@ -49,7 +49,7 @@ def trust_html(trust: TrustAssessment, lang: str) -> str:
         facts.append(("reviews", f"★ {trust.rating:.1f}/5 {t('n_reviews', lang, n=trust.review_count or 0)}"))
     if trust.sellers:
         facts.append(("sellers", str(trust.sellers)))
-    known = "".join(f"<dt>{escape(t(f'fact_{name}', lang))}</dt><dd>{escape(text)}</dd>" for name, text in facts)
+    known = "".join(f"<dt>{escape(t(f'fact_{name}', lang))}</dt><dd dir=\"auto\">{escape(text)}</dd>" for name, text in facts)
     known = f"<dl>{known}</dl>" if known else f"<p>{escape(t('trust_no_facts', lang))}</p>"
     total = sum(trust.rating_counts.values())
     if total:
@@ -62,7 +62,7 @@ def trust_html(trust: TrustAssessment, lang: str) -> str:
         f"<span>{escape(t(f'trust_{s.key}', lang, **s.values))}</span></li>" for s in trust.signals
     )
     signals = f"<ul>{signals}</ul>" if signals else f"<p>{escape(t('trust_no_signals', lang))}</p>"
-    html = _block(t("trust_facts", lang), t("tag_source", lang), known, "facts")
+    html = _block(t("trust_facts", lang), t("tag_source", lang), known, "known")
     html += _block(t("trust_signals", lang), t("tag_assessment", lang), signals, "signals")
     if trust.missing:
         names = "".join(f"<li><b aria-hidden=\"true\">?</b><span>{escape(t(f'fact_{m}', lang))}</span></li>" for m in trust.missing)
@@ -92,11 +92,12 @@ def _price_chart(history: list[dict[str, Any]], target: float | None, lang: str,
         line.add_hline(
             y=target, line={"color": "#64716D", "width": 1, "dash": "dash"},
             annotation={"text": f"{t('price_target', lang)} : {target:g} EUR", "font": {"color": "#14211F"}},
+            annotation_position="bottom left",
         )
     line.update_layout(
         height=230, margin={"l": 10, "r": 10, "t": 20, "b": 10}, hovermode="x", showlegend=False,
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        xaxis={"showgrid": False, "nticks": 5}, yaxis={"gridcolor": "#E5EAE7", "ticksuffix": " €", "nticks": 5},
+        xaxis={"showgrid": False, "nticks": 5, "tickformat": "%d/%m/%y"}, yaxis={"gridcolor": "#E5EAE7", "ticksuffix": " €", "nticks": 5},
     )
     st.plotly_chart(line, key=f"chart-{key}", config={"displayModeBar": False})
 

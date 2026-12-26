@@ -18,6 +18,7 @@ from tests.fakes import fake_search
 from tests.test_ui_pages import open_page, press, shown
 from tools import serpapi_google_shopping
 from tools.memory_store import MemoryStore
+from ui.components import card_html
 from ui.explanations import best_use
 
 RAW_PAGE = {"product_results": {
@@ -137,6 +138,7 @@ def test_smart_value_is_optional_and_transparent():
     assert sum(best["smart"]["weights"].values()) == pytest.approx(1)
     assert best["smart"]["scores"]["trust"] is None and best["brand"] == "Google"
     assert [p["rank"] for p in smart["recommendations"]] == [1, 2, 3]
+    assert t("sv_trust", "fr") in card_html(best, "fr") and "35%" in card_html(best, "fr")
     assert {p["offer_id"]: p["breakdown"] for p in smart["recommendations"]} \
         == {p["offer_id"]: p["breakdown"] for p in classic["recommendations"]}
 
