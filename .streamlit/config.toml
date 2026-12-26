@@ -3,14 +3,14 @@ toolbarMode = "minimal"
 
 [theme]
 base = "light"
-primaryColor = "#0F5C4D"
-backgroundColor = "#FAF8F4"
-secondaryBackgroundColor = "#F1EEE7"
+primaryColor = "#0F766E"
+backgroundColor = "#F7F8F6"
+secondaryBackgroundColor = "#EEF2EF"
 textColor = "#14211F"
-linkColor = "#0F5C4D"
-borderColor = "#E3DED4"
+linkColor = "#0F766E"
+borderColor = "#E5EAE7"
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap, sans-serif"
 baseRadius = "14px"
 buttonRadius = "12px"
 showWidgetBorder = true
-chartCategoricalColors = ["#0F5C4D", "#6D4AFF", "#C98A2B", "#5E8C82"]
+chartCategoricalColors = ["#0F766E", "#D69E36", "#5B6FB5"]

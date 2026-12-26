@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 import streamlit as st
 
 from ui.components import MAX_COMPARED, comparison_view, plain
+from ui.insights import run_agent
 from ui.layout import empty_state, go_to, init_session, page_title
 from config.translations import t
 
@@ -45,6 +46,14 @@ else:
     else:
         same_search = all(p["score"] == current.get(p["offer_id"], {}).get("score") for p in chosen)
         comparison_view(chosen, lang, same_search)
+        pages = st.session_state.setdefault("details_cache", {})
+        unread = [p for p in chosen if p["offer_id"] not in pages and p.get("detail_token")]
+        if unread:
+            st.caption(t("compare_complete_help", lang))
+            if st.button(t("compare_complete", lang, n=len(unread)), icon=":material/verified_user:", key="complete"):
+                done = [run_agent(p, "trust_agent", lang).trust for p in unread]
+                if any(done):
+                    st.rerun()
 
         st.subheader(t("tradeoffs", lang), anchor=False)
         cheapest = min(chosen, key=lambda p: p["total_price"])

@@ -4,6 +4,7 @@ Each factory binds a tool to the shared context of one request. The tools take n
 argument: they read the context, call a service, and return a short report.
 """
 
+from datetime import datetime, timezone
 from typing import Any
 
 from smolagents import Tool, tool
@@ -12,12 +13,15 @@ from config.stores import sold_by
 from models.agent_contracts import AgentReport
 from models.product import FilterResult
 from models.shopping_context import ShoppingContext, UnknownProduct
+from services.price_analysis import analyze_prices
 from services.product_comparison import MAX_COMPARED, compare, highlights
 from services.product_evaluation import evaluate
 from services.product_research_agent import ProductResearchAgent
 from services.product_search import find_products
 from services.recommendation_builder import RecommendationBuilder
 from services.rule_based_agent import RuleBasedAgent
+from services.smart_value import rank_by_smart_value
+from services.trust_analysis import assess_trust, find_store
 from tools.serpapi_google_shopping import SerpApiError
 
 DEFAULT_COMPARED = 3
@@ -90,6 +94,10 @@ def evaluation_tool(context: ShoppingContext) -> Tool:
     def score_offers() -> str:
         """Score the eligible offers on the user's criteria and rank them."""
         context.ranked = evaluate(context.accepted, context.effective_request)
+        if context.preferences.get("score_model") == "smart":
+            context.ranked = rank_by_smart_value(
+                context.ranked, context.effective_request, context.preferences, context.details_cache
+            )
         best = context.ranked[0]
         return _report(
             context, "evaluation_agent", summary=f"{len(context.ranked)} offers ranked",
@@ -139,6 +147,64 @@ def research_tool(context: ShoppingContext) -> Tool:
         return _report(context, "research_agent", summary=f"Details of #{product['rank']}")
 
     return fetch_details
+
+
+def _product_page(context: ShoppingContext, agent: str, refresh: bool = False):
+    """The product in question and its page, or the error report to return."""
+    try:
+        product = context.product(context.ranks[0] if context.ranks else 0)
+        pages = {} if refresh else context.details_cache
+        page = ProductResearchAgent(pages).research(product)
+    except UnknownProduct as exc:
+        return None, None, _report(context, agent, status="error", error_code="bad_rank", summary=str(exc))
+    except SerpApiError as exc:
+        return None, None, _report(context, agent, status="error", error_code="details_unavailable", summary=str(exc))
+    context.details_cache[product["offer_id"]] = page
+    return product, page, None
+
+
+def trust_tool(context: ShoppingContext) -> Tool:
+    @tool
+    def check_seller() -> str:
+        """Read the seller, reviews, warranty and returns of one product. Costs one search request."""
+        product, page, failure = _product_page(context, "trust_agent")
+        if failure:
+            return failure
+        context.trust = assess_trust(product, page)
+        return _report(
+            context, "trust_agent", summary=f"{len(context.trust.signals)} signals, {len(context.trust.missing)} unknown",
+            data={"level": context.trust.level, "signals": len(context.trust.signals), "missing": len(context.trust.missing)},
+        )
+
+    return check_seller
+
+
+def price_tool(context: ShoppingContext) -> Tool:
+    @tool
+    def analyze_price() -> str:
+        """Analyze the recorded prices of one product; checks the current price only when asked to."""
+        try:
+            product = context.product(context.ranks[0] if context.ranks else 0)
+        except UnknownProduct as exc:
+            return _report(context, "price_agent", status="error", error_code="bad_rank", summary=str(exc))
+        gone = False
+        if context.refresh_price:
+            product, page, failure = _product_page(context, "price_agent", refresh=True)
+            if failure:
+                return failure
+            store = find_store(product, page)
+            gone = store is None
+            if store:
+                now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                context.price_history.append({"date": now, "price": store["price"], "seller": product.get("seller_name")})
+        context.prices = analyze_prices(product["offer_id"], context.price_history, context.price_target)
+        context.prices.seller, context.prices.seller_gone = product.get("seller_name"), gone
+        return _report(
+            context, "price_agent", status="ok" if context.price_history else "empty",
+            summary=f"{context.prices.observations} observations", data={"observations": context.prices.observations},
+        )
+
+    return analyze_price
 
 
 def build_result(context: ShoppingContext) -> None:

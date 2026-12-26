@@ -6,7 +6,10 @@ from urllib.parse import urlparse
 
 import streamlit as st
 
+from services.price_analysis import offer_price
 from services.product_research_agent import ProductResearchAgent
+from services.trust_analysis import find_store, seller_facts
+from config.stores import sold_by
 from tools.serpapi_google_shopping import SerpApiError
 from ui.explanations import CRITERIA, explain
 from config.translations import t
@@ -61,7 +64,7 @@ def score_ring(score: float, lang: str) -> str:
     return (
         f'<div class="score" title="{escape(t("ai_score_help", lang))}">'
         f'<div class="score-ring" role="img" aria-label="{escape(label)} {value}/100" '
-        f'style="background: conic-gradient(#6D4AFF 0%, #A78BFA {value}%, #E9E4FB {value}%)">'
+        f'style="background: conic-gradient(#0F766E {value}%, #DCEFEA {value}%)">'
         f'<span>{value}</span></div><div class="score-label">{escape(label)}</div></div>'
     )
 
@@ -73,23 +76,60 @@ def why_html(product: dict[str, Any], lang: str) -> str:
         for reason in explain(product, lang)
     )
     bars = ""
-    for criterion in CRITERIA:
-        label = escape(t(criterion, lang))
-        if criterion in product.get("unknown_criteria", []):
+    smart = product.get("smart")
+    if smart:
+        scores = {c: (f'{t(f"sv_{c}", lang)} ({smart["weights"][c]:.0%})', smart["scores"][c]) for c in smart["weights"]}
+    else:
+        unknown = product.get("unknown_criteria", [])
+        scores = {c: (t(c, lang), None if c in unknown else product["breakdown"][c]) for c in CRITERIA}
+    for label, value in scores.values():
+        label = escape(label)
+        if value is None:
             bars += f'<div class="bar-row"><span>{label}</span><em>{escape(t("not_provided", lang))}</em></div>'
         else:
-            value = round(product["breakdown"][criterion])
+            value = round(value)
             bars += (
                 f'<div class="bar-row"><span>{label}</span><i class="bar"><i style="width: {value}%"></i></i>'
                 f"<b>{value}</b></div>"
             )
     return (
         f'<div class="why"><div class="why-title">{escape(t("why_title", lang))}</div><ul>{reasons}</ul>'
-        f'<details><summary>{escape(t("score_detail", lang))}</summary>{bars}</details></div>'
+        f'<details><summary>{escape(t("score_detail", lang))} · '
+        f'{escape(t("coverage", lang, known=sum(v is not None for _, v in scores.values()), total=len(scores)))}</summary>'
+        f"{bars}</details></div>"
     )
 
 
-def card_html(product: dict[str, Any], lang: str, show_rank: bool = True) -> str:
+def is_preferred(product: dict[str, Any], preferences: dict[str, Any]) -> bool:
+    brand = (product.get("brand") or "").lower()
+    return brand in [b.lower() for b in preferences.get("brands") or []] \
+        or sold_by(product.get("seller_name"), preferences.get("stores") or [])
+
+
+def shipping_label(product: dict[str, Any], lang: str) -> str | None:
+    cost = product.get("shipping_cost")
+    return None if cost is None else f"{cost:.2f} EUR" if cost else t("free", lang)
+
+
+def _offer_facts(product: dict[str, Any], page: dict[str, Any] | None, lang: str) -> str:
+    """Brand, merchant, delivery and stock. What the source does not give is said, not hidden."""
+    facts = seller_facts(product, page) if page else {}
+    rows = [
+        ("brand", product.get("brand")), ("seller", product.get("seller_name")),
+        ("shipping", shipping_label(product, lang) or facts.get("delivery")),
+        ("fact_availability", facts.get("availability")),
+    ]
+    return '<dl class="facts">' + "".join(
+        f"<div><dt>{escape(t(label, lang))}</dt>"
+        + (f"<dd>{escape(str(value))}</dd></div>" if value else f'<dd class="missing">{escape(t("not_provided", lang))}</dd></div>')
+        for label, value in rows
+    ) + "</dl>"
+
+
+def card_html(
+    product: dict[str, Any], lang: str, show_rank: bool = True,
+    page: dict[str, Any] | None = None, preferred: bool = False,
+) -> str:
     is_best = show_rank and product["rank"] == 1
     badges = []
     if is_best:
@@ -98,6 +138,8 @@ def card_html(product: dict[str, Any], lang: str, show_rank: bool = True) -> str
         badges.append(f'<span class="badge badge-rank">#{int(product["rank"])}</span>')
     if product.get("positioning") and product["rank"] != 1:
         badges.append(f'<span class="badge badge-ai">{escape(t("pos_" + product["positioning"], lang))}</span>')
+    if preferred:
+        badges.append(f'<span class="badge badge-ai">{escape(t("preferred", lang))}</span>')
     if product.get("condition"):
         badges.append(f'<span class="badge">{escape(t("cond_" + product["condition"], lang))}</span>')
 
@@ -115,8 +157,13 @@ def card_html(product: dict[str, Any], lang: str, show_rank: bool = True) -> str
         facts.append(f'{size_label(specs["ram_gb"], lang)} {t("ram", lang)}')
     if specs.get("storage_gb"):
         facts.append(size_label(specs["storage_gb"], lang))
-    seller = escape(str(product.get("seller_name") or t("not_provided", lang)))
     name = escape(product["name"])
+    if product.get("shipping_cost"):
+        shipping = f'{offer_price(product):.2f} + {product["shipping_cost"]:.2f} ({t("shipping", lang).lower()})'
+    seen = ""
+    if product.get("collected_at") and not product.get("added_at"):
+        date = str(product["collected_at"])[:16].replace("T", " ")
+        seen = f'<div class="product-meta seen">{escape(t("seen_on", lang, date=date))}</div>'
 
     saved = ""
     if product.get("added_at"):
@@ -129,12 +176,12 @@ def card_html(product: dict[str, Any], lang: str, show_rank: bool = True) -> str
         f'<div class="product-main"><div><div class="product-price">{product["total_price"]:.2f} EUR</div>'
         f'<div class="product-meta">{escape(shipping)}</div>'
         f'<div class="product-meta">{rating}</div></div>{score_ring(product["score"], lang)}</div>'
-        f'<div class="product-meta">{" · ".join([*facts, seller])}</div>{saved}'
+        f'<div class="product-meta">{" · ".join(facts)}</div>{_offer_facts(product, page, lang)}{saved}{seen}'
         f"{why_html(product, lang)}</div></div>"
     )
 
 
-def _toggle_favorite(product: dict[str, Any], is_favorite: bool) -> None:
+def toggle_favorite(product: dict[str, Any], is_favorite: bool) -> None:
     store = st.session_state.store
     if is_favorite:
         store.remove_favorite(product["offer_id"])
@@ -154,7 +201,9 @@ def product_card(
 ) -> None:
     style = "featured" if featured else "best" if show_rank and product["rank"] == 1 else "card"
     with st.container(border=True, key=f"product-{style}-{key}"):
-        st.markdown(card_html(product, lang, show_rank), unsafe_allow_html=True)
+        page = st.session_state.get("details_cache", {}).get(product["offer_id"])
+        preferred = is_preferred(product, st.session_state.store.preferences())
+        st.markdown(card_html(product, lang, show_rank, page, preferred), unsafe_allow_html=True)
         with st.container(key=f"actions-{key}", gap="small"):
             url = safe_url(product.get("url"))
             if url:
@@ -177,7 +226,7 @@ def product_card(
                     "♥" if is_favorite else "♡",
                     key=f"{key}_favorite",
                     help=t("remove_favorite" if is_favorite else "add_favorite", lang),
-                    on_click=_toggle_favorite, args=(product, is_favorite),
+                    on_click=toggle_favorite, args=(product, is_favorite),
                 )
 
 
@@ -241,7 +290,9 @@ def details_view(product: dict[str, Any], lang: str) -> None:
                 st.caption(plain(" · ".join(str(review[k]) for k in ("source", "date") if review[k])))
 
 
-def _comparison_rows(products: list[dict[str, Any]], lang: str) -> list[tuple[str, list[Any], list[str | None], Any]]:
+def _comparison_rows(
+    products: list[dict[str, Any]], lang: str, same_search: bool, pages: dict[str, dict[str, Any]],
+) -> list[tuple[str, list[Any], list[str | None], Any]]:
     """Rows as (label, raw values, displayed values, function picking the best value)."""
 
     def row(label: str, values: list[Any], show, best=None):
@@ -253,9 +304,15 @@ def _comparison_rows(products: list[dict[str, Any]], lang: str) -> list[tuple[st
     def field(name: str) -> list[Any]:
         return [p.get(name) for p in products]
 
+    facts = [seller_facts(p, pages[p["offer_id"]]) if p["offer_id"] in pages else {} for p in products]
+    stores = [find_store(p, pages[p["offer_id"]]) if p["offer_id"] in pages else None for p in products]
+    performance = [
+        p["breakdown"]["performance"] if same_search and "performance" not in p["unknown_criteria"] else None
+        for p in products
+    ]
     return [
         row(t("total_price", lang), field("total_price"), lambda v: f"{v:.2f} EUR", min),
-        row(t("shipping", lang), field("shipping_cost"), lambda v: f"{v:.2f} EUR" if v else t("free", lang)),
+        row(t("shipping", lang), [shipping_label(p, lang) or f.get("delivery") for p, f in zip(products, facts)], str),
         row(t("rating", lang), field("review_score"), lambda v: f"★ {v:.1f}", max),
         row(t("review_count", lang), field("review_count"), str),
         row(t("condition", lang), field("condition"), lambda v: t(f"cond_{v}", lang)),
@@ -263,11 +320,16 @@ def _comparison_rows(products: list[dict[str, Any]], lang: str) -> list[tuple[st
         row(t("storage", lang), spec("storage_gb"), lambda v: size_label(v, lang), max),
         row(t("processor", lang), spec("cpu"), str),
         row(t("battery", lang), spec("battery_hours"), lambda v: f"{v:g} h", max),
+        row(t("performance", lang), performance, lambda v: f"{v:.0f}/100"),
         row(t("seller", lang), field("seller_name"), str),
+        row(t("fact_seller_rating", lang), [(s or {}).get("rating") for s in stores], lambda v: f"★ {v:.1f}", max),
+        *(row(t(f"fact_{name}", lang), [f.get(name) for f in facts], str) for name in ("availability", "warranty", "returns")),
     ]
 
 
-def comparison_html(products: list[dict[str, Any]], lang: str, same_search: bool = True) -> str:
+def comparison_html(
+    products: list[dict[str, Any]], lang: str, same_search: bool = True, pages: dict[str, dict[str, Any]] | None = None,
+) -> str:
     heads = "".join(
         f'<th scope="col">{image_html(p.get("image_url"), p["name"], lang)}'
         f'<div class="product-name" title="{escape(p["name"])}">{escape(p["name"])}</div></th>'
@@ -279,7 +341,7 @@ def comparison_html(products: list[dict[str, Any]], lang: str, same_search: bool
         for p in products
     )
     body, missing = f'<tr><th scope="row">{escape(t("ai_score", lang))}</th>{scores}</tr>', []
-    for label, values, shown, pick in _comparison_rows(products, lang):
+    for label, values, shown, pick in _comparison_rows(products, lang, same_search, pages or {}):
         known = [v for v in values if v is not None]
         if not known:
             missing.append(label)
@@ -315,4 +377,5 @@ def comparison_html(products: list[dict[str, Any]], lang: str, same_search: bool
 def comparison_view(products: list[dict[str, Any]], lang: str, same_search: bool = True) -> None:
     if not same_search:
         st.caption(t("compare_scores_note", lang))
-    st.markdown(comparison_html(products, lang, same_search), unsafe_allow_html=True)
+    pages = st.session_state.get("details_cache", {})
+    st.markdown(comparison_html(products, lang, same_search, pages), unsafe_allow_html=True)

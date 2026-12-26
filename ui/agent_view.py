@@ -77,6 +77,10 @@ def finding(report: AgentReport, lang: str) -> str:
         return t("did_score", lang, n=data["ranked"], best=f"{data['best_score']:.0f}")
     if report.agent == "comparison_agent":
         return t("did_compare", lang, n=len(data.get("products", [])))
+    if report.agent == "trust_agent":
+        return t("did_trust_agent", lang, n=data["signals"], missing=data["missing"])
+    if report.agent == "price_agent":
+        return t("did_price_agent", lang, n=data["observations"])
     return t(f"did_{report.agent}", lang)
 
 

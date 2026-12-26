@@ -8,14 +8,14 @@ from config.settings import SUPPORTED_COUNTRIES
 from config.translations import t
 from models.agent_contracts import AgentName, OrchestrationPlan
 from models.shopping_context import ShoppingContext
-from services.follow_up import CHEAPER, COMPARE, DETAILS, FAVORITE, SMALL_TALK, THANKS, find_ranks, next_request
+from services.follow_up import CHEAPER, COMPARE, DETAILS, FAVORITE, PRICES, SMALL_TALK, THANKS, TRUST, find_ranks, next_request
 
 SEARCH_CHAIN: list[AgentName] = [
     "preference_agent", "search_agent", "filtering_agent", "evaluation_agent", "recommendation_agent",
 ]
 ORDER: list[AgentName] = [
     "preference_agent", "search_agent", "filtering_agent", "evaluation_agent",
-    "comparison_agent", "research_agent", "recommendation_agent",
+    "comparison_agent", "research_agent", "trust_agent", "price_agent", "recommendation_agent",
 ]
 LANGUAGES = {"fr": "French", "en": "English", "ar": "Arabic", "de": "German"}
 
@@ -31,7 +31,7 @@ def complete_plan(plan: OrchestrationPlan, has_products: bool, may_ask: bool = T
     if needs_search or refused_question or (agents and not has_products):
         agents |= set(SEARCH_CHAIN)
         # Details belong to a product already on screen: a paid request is never made on a guess.
-        agents.discard("research_agent")
+        agents -= {"research_agent", "trust_agent", "price_agent"}
     elif agents:
         agents.add("recommendation_agent")
     return plan.model_copy(update={
@@ -54,6 +54,10 @@ def keyword_plan(context: ShoppingContext) -> OrchestrationPlan:
         return OrchestrationPlan(agents=[], favorite_rank=ranks[0])
     if result and len(ranks) >= 2 and COMPARE.search(text):
         return OrchestrationPlan(agents=["comparison_agent"], ranks=ranks)
+    if result and ranks and PRICES.search(text):
+        return OrchestrationPlan(agents=["price_agent"], ranks=ranks[:1])
+    if result and ranks and TRUST.search(text):
+        return OrchestrationPlan(agents=["trust_agent"], ranks=ranks[:1])
     if result and ranks and DETAILS.search(text):
         return OrchestrationPlan(agents=["research_agent"], ranks=ranks[:1])
 
@@ -66,7 +70,8 @@ def keyword_plan(context: ShoppingContext) -> OrchestrationPlan:
             ))
 
     request = next_request(context.query, context.previous_request, products, context.awaiting_answer)
-    if request.hard_constraints.max_budget is None and context.previous_request is None:
+    if request.hard_constraints.max_budget is None and context.previous_request is None \
+            and not context.preferences.get("max_budget"):
         # Kept so that the answer completes this request.
         context.request = request
         return OrchestrationPlan(

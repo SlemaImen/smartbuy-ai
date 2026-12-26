@@ -1,5 +1,6 @@
 """Search form, filters and sorting. Turns UI choices into inputs for the existing pipeline."""
 
+import math
 from typing import Any, Callable
 
 import streamlit as st
@@ -10,6 +11,7 @@ from config.settings import SUPPORTED_COUNTRIES
 from orchestration.shopping_workflow import run_pipeline, understand_request
 from models.customer_request import CustomerRequest
 from ui.components import size_label
+from services.trust_analysis import is_in_stock
 from config.translations import t
 
 LIMIT_FILTERS = {
@@ -77,6 +79,40 @@ def continue_in_chat(result: dict[str, Any], lang: str) -> None:
             text=t("chat_continue", lang, n=len(result["recommendations"])), products=result["recommendations"], result=result,
         )},
     ]
+
+
+def refine_results(products: list[dict[str, Any]], lang: str) -> list[dict[str, Any]]:
+    """Filters on the offers already found: free, instant, and never changing their ranks."""
+    pages = st.session_state.get("details_cache", {})
+    prices = [p["total_price"] for p in products]
+    low, high = math.floor(min(prices)), math.ceil(max(prices))
+    brands = sorted({p["brand"] for p in products if p.get("brand")}, key=str.lower)
+    sellers = sorted({p["seller_name"] for p in products if p.get("seller_name")}, key=str.lower)
+    in_stock = {p["offer_id"] for p in products if is_in_stock(p, pages.get(p["offer_id"]))}
+    shipped = {p["offer_id"] for p in products if p.get("shipping_cost") is not None}
+    with st.expander(t("refine_results", lang), icon=":material/filter_list:"):
+        columns = st.columns(3)
+        limits = columns[0].slider(f"{t('total_price', lang)} (EUR)", low, high, (low, high), key="rf_price") \
+            if high > low else (low, high)
+        brand = columns[1].multiselect(t("brand", lang), brands, key="rf_brand", placeholder=t("filter_any", lang))
+        seller = columns[2].multiselect(t("seller", lang), sellers, key="rf_seller", placeholder=t("filter_any", lang))
+        with st.container(horizontal=True):
+            # Google Shopping rarely tells: the box is only offered when it can match something.
+            only_shipped = st.checkbox(t("only_shipping", lang), key="rf_shipping", disabled=not shipped)
+            only_stock = st.checkbox(t("only_stock", lang), key="rf_stock", disabled=not in_stock)
+        if not shipped or not in_stock:
+            st.caption(t("filter_unknown", lang))
+    return [
+        p for p in products
+        if limits[0] <= p["total_price"] <= limits[1]
+        and (not brand or p.get("brand") in brand) and (not seller or p.get("seller_name") in seller)
+        and (not only_shipped or p["offer_id"] in shipped) and (not only_stock or p["offer_id"] in in_stock)
+    ]
+
+
+def forget_refinements() -> None:
+    for key in [k for k in st.session_state if str(k).startswith("rf_")]:
+        del st.session_state[key]
 
 
 def _any(lang: str, show: Callable[[Any], str]) -> Callable[[Any], str]:

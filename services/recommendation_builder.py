@@ -31,7 +31,7 @@ class RecommendationBuilder:
 
     def describe(self, item: ScoredProduct) -> dict:
         p = item.product
-        return {
+        described = {
             "offer_id": p.offer_id,
             "rank": item.rank,
             "name": p.name,
@@ -79,6 +79,9 @@ class RecommendationBuilder:
             "missing_data": p.missing_fields,
             "why": self._build_reason(item),
         }
+        if item.smart:
+            described["smart"] = item.smart.model_dump()
+        return described
 
     def _build_reason(self, item: ScoredProduct) -> str:
         parts = []

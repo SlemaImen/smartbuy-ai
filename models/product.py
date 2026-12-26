@@ -74,6 +74,13 @@ class GoalScore(BaseModel):
     goal_score: float = 100.0
 
 
+class SmartValue(BaseModel):
+    """Detail of the optional scoring model. None means the source gives nothing."""
+
+    weights: dict[str, float]
+    scores: dict[str, float | None]
+
+
 class ScoredProduct(BaseModel):
     """Product after the Utility-Based Agent has scored it."""
 
@@ -82,5 +89,6 @@ class ScoredProduct(BaseModel):
     breakdown: ScoreBreakdown = Field(default_factory=ScoreBreakdown)
     goal: GoalScore = Field(default_factory=GoalScore)
     unknown_criteria: list[str] = Field(default_factory=list)
+    smart: SmartValue | None = None
     rank: int = 0
     positioning: str | None = None
