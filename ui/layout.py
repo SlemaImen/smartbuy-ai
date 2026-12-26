@@ -15,7 +15,9 @@ PAGES = {
     "assistant": ("1_Assistant_AI.py", "nav_assistant", ":material/auto_awesome:"),
     "discover": ("0_Decouvrir.py", "nav_discover", ":material/travel_explore:"),
     "compare": ("2_Comparaison.py", "nav_compare", ":material/compare_arrows:"),
-    "favorites": ("4_Favoris.py", "favorites", ":material/favorite:"),
+    "recommendations": ("5_Recommandations.py", "nav_recommendations", ":material/recommend:"),
+    "prices": ("4_Suivi_des_prix.py", "nav_prices", ":material/notifications:"),
+    "trust": ("6_Confiance.py", "nav_trust", ":material/verified_user:"),
     "preferences": ("3_Preferences.py", "preferences", ":material/tune:"),
 }
 
@@ -60,10 +62,10 @@ def language_selector(lang: str) -> None:
 
 
 def navigation(lang: str):
-    count = len(st.session_state.compare)
+    counts = {"compare": len(st.session_state.compare), "prices": len(st.session_state.store.alerts())}
     pages = {}
     for name, (file, label, icon) in PAGES.items():
-        title = t(label, lang) + (f" ({count})" if name == "compare" and count else "")
+        title = t(label, lang) + (f" ({counts[name]})" if counts.get(name) else "")
         pages[name] = st.Page(UI_DIR / "views" / file, title=title, icon=icon, default=name == "assistant")
     st.session_state.pages = pages
     st.logo(UI_DIR / "logo.svg", size="large")
@@ -88,6 +90,16 @@ def empty_state(title: str, text: str = "", icon: str = "search") -> None:
             f'<div class="empty"><strong>{escape(title)}</strong><p>{escape(text)}</p></div>',
             unsafe_allow_html=True,
         )
+
+
+def how_it_works(lang: str) -> None:
+    steps = "".join(
+        f'<li><b>{n}</b><div><strong>{escape(t(f"step_{s}", lang))}</strong>'
+        f'<span>{escape(t(f"step_r_{s}", lang))}</span></div></li>'
+        for n, s in enumerate(("describe", "compare", "decide", "buy"), 1)
+    )
+    st.subheader(t("how_it_works", lang), anchor=False)
+    st.markdown(f'<ol class="steps">{steps}</ol>', unsafe_allow_html=True)
 
 
 def footer(lang: str) -> None:

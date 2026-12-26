@@ -10,7 +10,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from models.agent_contracts import AgentReport, ComparisonReport, Remark
+from models.agent_contracts import AgentReport, ComparisonReport, PriceAnalysis, Remark, TrustAssessment
 from models.customer_request import CustomerRequest
 from models.product import FilterResult, NormalizedProduct, ScoredProduct
 
@@ -34,6 +34,11 @@ class ShoppingContext(BaseModel):
     awaiting_answer: bool = False
     details_cache: dict[str, dict[str, Any]] = Field(default_factory=dict)
 
+    # Recorded prices of the product in question, filled by the workflow for the price agent.
+    price_history: list[dict[str, Any]] = Field(default_factory=list)
+    price_target: float | None = None
+    refresh_price: bool = False
+
     # Written by the agents
     request: CustomerRequest | None = None
     effective_request: CustomerRequest | None = None
@@ -49,6 +54,8 @@ class ShoppingContext(BaseModel):
     comparison: ComparisonReport | None = None
     details_for: dict[str, Any] | None = None
     details: dict[str, Any] | None = None
+    trust: TrustAssessment | None = None
+    prices: PriceAnalysis | None = None
     advice: str = ""
     reports: list[AgentReport] = Field(default_factory=list)
     # What the workflow changed on its own or with the person's agreement.

@@ -8,15 +8,18 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 import streamlit as st
 
+from config.settings import SUPPORTED_COUNTRIES
 from config.translations import EXAMPLES, t
 from orchestration.shopping_assistant import ConversationState, Reply, ShoppingAssistant
 from ui.agent_view import LiveWork, ai_available, identity, understood, work_html
 from ui.components import comparison_view, details_view, plain, product_grid, rejected_list
 from ui.explanations import CRITERIA
-from ui.layout import init_session
+from ui.insights import price_view, trust_view
+from ui.layout import go_to, how_it_works, init_session
 from ui.search import load_past_search, understood_criteria
 
 CARDS_SHOWN = 3
+RECENT_SHOWN = 3
 AVATARS = {"user": ":material/person:", "assistant": ":material/auto_awesome:"}
 WORD_DELAY = 0.018
 
@@ -31,6 +34,8 @@ def reset_chat() -> None:
         ShoppingAssistant(store).drop(st.session_state.chat_state)
     st.session_state.chat_state = ConversationState()
     st.session_state.chat_log = []
+    for key in ("home_budget", "home_country"):
+        st.session_state.pop(key, None)
 
 
 def ask(text: str) -> None:
@@ -96,6 +101,7 @@ def suggestions(result: dict) -> list[str]:
         labels.append(t("sug_ram", lang))
     if len(products) >= 2:
         labels.append(t("sug_compare", lang))
+    labels.append(t("sug_trust", lang))
     return labels
 
 
@@ -125,7 +131,7 @@ def analysis(result: dict) -> None:
             st.markdown(f"**{t('multi_criteria_profile', lang)}**")
             known = [c for c in CRITERIA if any(c not in p.get("unknown_criteria", []) for p in products[:3])]
             bars = go.Figure()
-            for p, color in zip(products[:3], ("#6D4AFF", "#0F5C4D", "#C98A2B")):
+            for p, color in zip(products[:3], ("#0F766E", "#D69E36", "#5B6FB5")):
                 bars.add_trace(go.Bar(
                     x=[t(c, lang) for c in known],
                     y=[None if c in p.get("unknown_criteria", []) else p["breakdown"][c] for c in known],
@@ -141,7 +147,7 @@ def analysis(result: dict) -> None:
             scatter = go.Figure(go.Scatter(
                 x=[p["total_price"] for p in products], y=[p["score"] for p in products],
                 mode="markers+text", text=[f"#{p['rank']}" for p in products],
-                textposition="top center", marker={"size": 11, "color": "#6D4AFF"},
+                textposition="top center", marker={"size": 11, "color": "#0F766E"},
             ))
             scatter.update_layout(
                 xaxis_title=f"{t('price', lang)} (EUR)", yaxis_title=t("score", lang), height=340,
@@ -178,6 +184,11 @@ def render_reply(entry: dict, index: int, is_last: bool) -> None:
             st.rerun()
     if reply.details_for:
         details_view(reply.details_for, lang)
+    if reply.trust:
+        trust_view(reply.trust, lang)
+    if reply.prices:
+        history = store.price_history(reply.prices.offer_id, reply.seller)
+        price_view(reply.prices, history, lang, f"m{index}")
     if is_last and reply.options:
         chips(reply.options, f"opt_{index}", primary=reply.pause is not None and reply.pause.kind != "question")
     if reply.reports:
@@ -197,9 +208,28 @@ def render_reply(entry: dict, index: int, is_last: bool) -> None:
         chips(suggestions(result), f"sug_{index}")
 
 
+def starting_point() -> None:
+    """Budget and country for this conversation; the saved preferences are only the starting values."""
+    saved = store.preferences()
+    with st.container(horizontal=True, gap="small", key="home-filters"):
+        budget = st.number_input(
+            t("filter_budget", lang), min_value=1.0, step=50.0, format="%.0f", key="home_budget",
+            value=saved.get("max_budget"), placeholder=t("filter_any", lang), width=230,
+        )
+        usual = saved.get("country", "BE")
+        country = st.selectbox(
+            t("delivery_country", lang), SUPPORTED_COUNTRIES, index=SUPPORTED_COUNTRIES.index(usual),
+            key="home_country", width=230,
+        )
+    # Only what differs, so that a country given in a message is not undone.
+    chosen = {"max_budget": (budget, saved.get("max_budget")), "country": (country, usual)}
+    state.defaults = {name: value for name, (value, before) in chosen.items() if value != before}
+
+
 def greeting() -> None:
     """First message: the agent introduces itself and shows what it remembers."""
     saved = st.session_state.get("saved_turn")
+    alerts = store.alerts()
     with message("assistant", "hello"):
         st.markdown(t("agent_hello", lang))
         if log or busy:
@@ -212,19 +242,25 @@ def greeting() -> None:
                 st.button(t("resume", lang), type="primary", key="saved_resume", on_click=reopen_saved)
                 st.button(t("start_over", lang), key="saved_forget", on_click=forget_saved)
             return
-        past = store.history(1)
-        if past:
-            st.markdown(t("last_time", lang, query=plain(past[0]["query"][:90])))
-            with st.container(key="chips-past"):
-                st.button(
-                    t("see_again", lang), key="see_again", icon=":material/history:",
-                    on_click=load_past_search, args=(past[0]["result"], lang),
-                )
+        for product in alerts:
+            st.markdown(f":material/notifications_active: {t('alert_reached', lang, name=plain(product['name'][:70]))}")
+        if alerts and st.button(t("nav_prices", lang), key="see_alerts", icon=":material/notifications:"):
+            go_to("prices")
         notes = store.preferences().get("notes")
         if notes:
             st.markdown(t("i_remember", lang, note=plain(notes[-1])))
         st.markdown(t("try_example", lang))
         chips(EXAMPLES[lang], "example")
+        starting_point()
+        past = store.history(RECENT_SHOWN)
+        if past:
+            st.markdown(t("recent_searches", lang))
+            with st.container(horizontal=True, gap="small", key="chips-past"):
+                for i, search in enumerate(past):
+                    st.button(
+                        search["query"][:60], key=f"see_again_{i}", icon=":material/history:",
+                        on_click=load_past_search, args=(search["result"], lang),
+                    )
 
 
 def typed_out(text: str):
@@ -269,6 +305,8 @@ with st.container(key="chat-head", horizontal=True, vertical_alignment="center",
 
 busy = bool(st.session_state.get("pending_prompt") or st.session_state.get("pending_resume"))
 greeting()
+if not log and not busy:
+    how_it_works(lang)
 
 for i, entry in enumerate(log):
     with message(entry["role"], str(i)):

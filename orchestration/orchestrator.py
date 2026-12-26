@@ -31,8 +31,12 @@ class Unfinished:
 class Orchestrator:
     """With a store, progress is saved after each step and the workflow may wait for an answer."""
 
-    def __init__(self, store: MemoryStore | None = None, on_event: Callable[[AgentEvent], None] | None = None):
+    def __init__(
+        self, store: MemoryStore | None = None, on_event: Callable[[AgentEvent], None] | None = None,
+        save_progress: bool = True,
+    ):
         self.store = store
+        self.save_progress = save_progress
         self.on_event = on_event or (lambda event: None)
 
     def start(
@@ -53,7 +57,7 @@ class Orchestrator:
 
     @contextmanager
     def _checkpoints(self) -> Iterator[SqliteSaver | None]:
-        if self.store is None:
+        if self.store is None or not self.save_progress:
             yield None
             return
         # Closed after each run: an open file could not be moved or deleted on Windows.
@@ -133,6 +137,7 @@ class Orchestrator:
             text = " ".join([*remarks, text])
         return ShoppingResponse(
             text=text, options=pause.options if pause else [], pause=pause, result=None if pause else context.result,
-            comparison=context.compared, details_for=context.details_for, agents=state.get("ran", []),
+            comparison=context.compared, details_for=context.details_for,
+            trust=context.trust, prices=context.prices, agents=state.get("ran", []),
             error_code=error, offline_reason=context.llm_failure, reports=context.reports,
         )

@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from models.agent_contracts import AgentEvent, AgentReport, OrchestrationPlan, Pause, ShoppingResponse
+from models.agent_contracts import AgentEvent, AgentReport, OrchestrationPlan, Pause, PriceAnalysis, ShoppingResponse, TrustAssessment
 from models.customer_request import CustomerRequest
 from models.shopping_context import ShoppingContext
 from orchestration.orchestrator import Orchestrator, Unfinished
@@ -22,6 +22,8 @@ class ConversationState:
     thread: str | None = None
     pause: Pause | None = None
     details: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # Budget and country chosen for this conversation only; they win over the saved preferences.
+    defaults: dict[str, Any] = field(default_factory=dict)
 
     @property
     def interrupted(self) -> bool:
@@ -39,6 +41,10 @@ class Reply:
     products: list[dict[str, Any]] = field(default_factory=list)
     comparison: list[dict[str, Any]] = field(default_factory=list)
     details_for: dict[str, Any] | None = None
+    trust: TrustAssessment | None = None
+    prices: PriceAnalysis | None = None
+    # Seller whose recorded prices were analyzed.
+    seller: str | None = None
     options: list[str] = field(default_factory=list)
     result: dict[str, Any] | None = None
     offline_reason: str | None = None
@@ -63,7 +69,7 @@ class ShoppingAssistant:
         else:
             asked = state.pause is not None and state.pause.kind == "question"
             context = ShoppingContext(
-                query=text, lang=lang, conversational=True, preferences=self.store.preferences(),
+                query=text, lang=lang, conversational=True, preferences=self._preferences(state),
                 history=state.messages[-HISTORY_KEPT:], previous_request=state.request,
                 previous_result=state.result, awaiting_answer=asked, details_cache=state.details,
             )
@@ -105,10 +111,13 @@ class ShoppingAssistant:
             self.orchestrator.forget(state.thread)
         state.thread = state.pause = None
 
+    def _preferences(self, state: ConversationState) -> dict[str, Any]:
+        return {**self.store.preferences(), **state.defaults}
+
     def _answer(self, text: str, state: ConversationState, lang: str) -> dict[str, Any]:
         return {
             "text": text, "history": state.messages[-HISTORY_KEPT:],
-            "preferences": self.store.preferences(), "lang": lang,
+            "preferences": self._preferences(state), "lang": lang,
         }
 
     def _finish(
@@ -129,7 +138,8 @@ class ShoppingAssistant:
         state.messages += [{"role": "user", "text": text}, {"role": "assistant", "text": response.text}]
         return Reply(
             text=response.text, products=result["recommendations"] if result else [],
-            comparison=response.comparison, details_for=response.details_for, options=response.options,
+            comparison=response.comparison, details_for=response.details_for,
+            trust=response.trust, prices=response.prices, seller=response.prices and response.prices.seller, options=response.options,
             result=result, offline_reason=response.offline_reason, agents=response.agents,
             pause=response.pause, reports=response.reports,
         )

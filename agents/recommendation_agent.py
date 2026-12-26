@@ -8,7 +8,7 @@ from config.prompts import RECOMMENDATION_PROMPT
 from config.translations import t
 from models.agent_contracts import Advice, AgentReport
 from models.shopping_context import ShoppingContext
-from services.advice import check_advice, comparison_text, search_text
+from services.advice import check_advice, comparison_text, price_text, search_text
 from tools.shopping_tools import build_result, recommendation_tool
 
 NAME = "recommendation_agent"
@@ -44,6 +44,10 @@ def _facts(context: ShoppingContext) -> dict[str, Any]:
         }
     if context.comparison:
         facts["comparison"] = context.comparison.model_dump()
+    if context.trust:
+        facts["trust"] = context.trust.model_dump()
+    if context.prices:
+        facts["recorded_prices"] = context.prices.model_dump()
     if context.details:
         facts["details"] = {
             "rank": context.details_for["rank"],
@@ -57,7 +61,9 @@ def _amounts(context: ShoppingContext) -> list[Any]:
     result = context.result or context.previous_result or {}
     request = result.get("request") or {}
     stores = (context.details or {}).get("stores", [])
+    prices = context.prices
     return [
+        prices and [prices.current, prices.first, prices.lowest, prices.highest, abs(prices.change), prices.target],
         context.query, [m["text"] for m in context.history if m["role"] == "user"],
         request.get("hard_constraints", {}).get("max_budget"),
         [p.get("shipping_cost") for p in context.products],
@@ -70,6 +76,10 @@ def write_template(context: ShoppingContext) -> AgentReport:
     """Write the answer without a language model."""
     if context.comparison:
         context.advice = comparison_text(context.comparison, context.compared, context.lang)
+    elif context.trust:
+        context.advice = t(f"chat_trust_{context.trust.level}", context.lang, seller=context.trust.seller or "?")
+    elif context.prices:
+        context.advice = price_text(context.prices, context.lang)
     elif context.details_for:
         context.advice = t("chat_details", context.lang, rank=context.details_for["rank"])
     elif context.result:

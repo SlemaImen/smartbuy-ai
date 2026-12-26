@@ -10,9 +10,9 @@ from html import escape
 import streamlit as st
 
 from ui.components import plain, product_card, product_grid, rejected_list
-from ui.layout import empty_state, go_to, init_session
+from ui.layout import empty_state, go_to, how_it_works, init_session
 from ui.search import (
-    SORTS, continue_in_chat, example_chips, run_search, search_form, sort_products, understood_criteria,
+    SORTS, continue_in_chat, example_chips, forget_refinements, refine_results, run_search, search_form, sort_products, understood_criteria,
 )
 from config.translations import EXAMPLES, STEP_LABELS, t
 
@@ -52,7 +52,12 @@ def results(result: dict) -> None:
             format_func=lambda s: t(f"sort_{s}", lang),
         )
 
-    ordered = sort_products(products, sort)
+    for remark in result.get("remarks", []):
+        st.caption(f":material/info: {plain(t(remark['key'], lang, **remark['values']))}")
+    ordered = sort_products(refine_results(products, lang), sort)
+    if not ordered:
+        st.info(t("refine_none", lang), icon=":material/filter_alt_off:")
+        return
     if sort == "recommended":
         product_card(ordered[0], lang, "best", store.favorite_ids(), featured=True)
         ordered = ordered[1:]
@@ -88,18 +93,9 @@ def recent_searches() -> None:
             )
             if action.button(t("review", lang), key=f"reopen_{i}", width="stretch"):
                 st.session_state.current_result = search["result"]
+                forget_refinements()
                 show_all_reset()
                 st.rerun()
-
-
-def how_it_works() -> None:
-    steps = "".join(
-        f'<li><b>{n}</b><div><strong>{escape(t(f"step_{s}", lang))}</strong>'
-        f'<span>{escape(t(f"step_r_{s}", lang))}</span></div></li>'
-        for n, s in enumerate(("describe", "compare", "decide", "buy"), 1)
-    )
-    st.subheader(t("how_it_works", lang), anchor=False)
-    st.markdown(f'<ol class="steps">{steps}</ol>', unsafe_allow_html=True)
 
 
 st.markdown(
@@ -121,6 +117,7 @@ elif requested:
         result = run_search(query, filters, lambda step: status.update(label=t(STEP_LABELS[step], lang)))
     placeholder.empty()
     st.session_state.current_result = result
+    forget_refinements()
     st.session_state.sort = "recommended"
     show_all_reset()
     st.rerun()
@@ -132,5 +129,5 @@ else:
     if favorites:
         st.subheader(t("favorites", lang), anchor=False)
         product_grid(favorites[:3], lang, "home_favorites", show_rank=False)
-    how_it_works()
+    how_it_works(lang)
 recent_searches()

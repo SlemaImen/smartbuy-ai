@@ -25,6 +25,16 @@ def best_value(products: list[dict[str, Any]]) -> int | None:
     return -max(scores)[1] if len(scores) >= 2 else None
 
 
+def best_quality(products: list[dict[str, Any]]) -> int | None:
+    """Rank of the best documented quality, if at least two products can be judged."""
+    scores = []
+    for p in products:
+        known = [c for c in QUALITY_CRITERIA if c not in p["unknown_criteria"]]
+        if known and (p.get("review_count") or 0) >= 10:
+            scores.append((sum(p["breakdown"][c] for c in known) / len(known), -p["rank"]))
+    return -max(scores)[1] if len(scores) >= 2 else None
+
+
 def highlights(products: list[dict[str, Any]]) -> Highlights:
     if not products:
         return Highlights()
@@ -33,6 +43,7 @@ def highlights(products: list[dict[str, Any]]) -> Highlights:
         best_overall=min(p["rank"] for p in products),
         best_budget=cheapest["rank"] if len(products) > 1 else None,
         best_value=best_value(products),
+        best_quality=best_quality(products),
     )
 
 

@@ -22,7 +22,7 @@ from langgraph.types import Command, Send, interrupt
 
 from agents import (
     create_comparison_agent, create_evaluation_agent, create_filtering_agent, create_preference_agent,
-    create_recommendation_agent, create_research_agent, create_search_agent,
+    create_price_agent, create_recommendation_agent, create_research_agent, create_search_agent, create_trust_agent,
 )
 from config.translations import t
 from models.agent_contracts import AgentEvent, AgentName, AgentReport, OrchestrationPlan, Pause, Remark
@@ -32,7 +32,7 @@ from orchestration.planning import LLMPlanner, keyword_plan
 from services.follow_up import NO, RETRY, YES
 from services.product_search import unique_offers
 from services.relaxation import propose, relax
-from services.request_preferences import apply_preferences
+from services.request_preferences import apply_preferences, usual_budget
 from services.search_strategy import SearchTask, broaden, plan_searches
 from tools.memory_store import MemoryStore
 
@@ -43,6 +43,7 @@ FACTORIES: dict[AgentName, Callable[[ShoppingContext], Any]] = {
     "preference_agent": create_preference_agent, "search_agent": create_search_agent,
     "filtering_agent": create_filtering_agent, "evaluation_agent": create_evaluation_agent,
     "comparison_agent": create_comparison_agent, "research_agent": create_research_agent,
+    "trust_agent": create_trust_agent, "price_agent": create_price_agent,
     "recommendation_agent": create_recommendation_agent,
 }
 TASKS: dict[AgentName, str] = {
@@ -52,6 +53,8 @@ TASKS: dict[AgentName, str] = {
     "evaluation_agent": "Score and rank the eligible offers.",
     "comparison_agent": "Compare the requested products.",
     "research_agent": "Fetch the details of the requested product.",
+    "trust_agent": "Check the seller, reviews, warranty and returns of the requested product.",
+    "price_agent": "Analyze the recorded prices of the requested product.",
     "recommendation_agent": "Present and explain the recommendations.",
 }
 
@@ -174,7 +177,7 @@ def ask_user(state: WorkflowState) -> Command:
     return _new_turn(state, answer, awaiting_answer=True)
 
 
-def _remember(store: MemoryStore, plan: OrchestrationPlan) -> None:
+def _remember(store: MemoryStore, plan: OrchestrationPlan) -> dict[str, Any]:
     updates: dict[str, Any] = {}
     if plan.delivery_country:
         updates["country"] = plan.delivery_country
@@ -182,6 +185,7 @@ def _remember(store: MemoryStore, plan: OrchestrationPlan) -> None:
         updates["notes"] = [*store.preferences().get("notes", []), plan.note[:200]][-MAX_NOTES:]
     if updates:
         store.set_preferences(updates)
+    return updates
 
 
 def _memory_nodes(store: MemoryStore | None):
@@ -192,8 +196,7 @@ def _memory_nodes(store: MemoryStore | None):
         if store is None:
             return {}
         context, plan = _load(state), OrchestrationPlan.model_validate(state["plan"])
-        _remember(store, plan)
-        context.preferences = store.preferences()
+        context.preferences = {**context.preferences, **_remember(store, plan)}
         # The rank designates a product on screen, or else one the search is about to find.
         if any(p["rank"] == plan.favorite_rank for p in context.products):
             save_favorite(context, plan.favorite_rank)
@@ -220,6 +223,27 @@ def _agent_node(name: AgentName):
         update = {"context": context.dump(), **_after(state, name)}
         # A failed comparison does not invalidate the ranking.
         if report.status == "error" and not (name == "comparison_agent" and context.ranked):
+            update["error"] = report.error_code or "agent_error"
+        return update
+
+    return node
+
+
+def _price_node(store: MemoryStore | None):
+    """The price agent, with the prices recorded for the product before and saved after."""
+    def node(state: WorkflowState) -> dict[str, Any]:
+        context = _load(state)
+        product = next((p for p in context.products if p["rank"] in context.ranks[:1]), None)
+        if store and product:
+            context.price_history = store.price_history(product["offer_id"], product.get("seller_name"))
+            context.price_target = store.target(product["offer_id"])
+        known = len(context.price_history)
+        report = run_agent(context, "price_agent")
+        if store and product:
+            for point in context.price_history[known:]:
+                store.record_price(product["offer_id"], point)
+        update = {"context": context.dump(), **_after(state, "price_agent")}
+        if report.status == "error":
             update["error"] = report.error_code or "agent_error"
         return update
 
@@ -264,6 +288,11 @@ def relax_criterion(state: WorkflowState) -> Command:
 
 def prepare_search(state: WorkflowState) -> dict[str, Any]:
     context = _load(state)
+    if budget := usual_budget(context.request, context.preferences):
+        context.request = context.request.model_copy(update={
+            "hard_constraints": context.request.hard_constraints.model_copy(update={"max_budget": float(budget)}),
+        })
+        context.remarks.append(Remark(key="remark_budget", values={"value": f"{budget:g}"}))
     context.effective_request = apply_preferences(context.request, context.preferences)
     searches = [task.model_dump() for task in plan_searches(context.effective_request)]
     return {"context": context.dump(), "searches": searches, "attempt": state.get("attempt", 0) + 1}
@@ -366,7 +395,7 @@ def build_graph(store: MemoryStore | None = None, checkpointer=None):
     graph.add_node("ask_user", ask_user, destinations=("plan",))
     graph.add_node("remember", remember)
     for name in simple_agents:
-        graph.add_node(name, _agent_node(name))
+        graph.add_node(name, _price_node(store) if name == "price_agent" else _agent_node(name))
     graph.add_node("prepare_search", prepare_search)
     graph.add_node("search_agent", search)
     graph.add_node("merge_searches", merge_searches)

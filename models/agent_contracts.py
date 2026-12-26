@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 AgentName = Literal[
     "preference_agent", "search_agent", "filtering_agent", "evaluation_agent",
-    "comparison_agent", "research_agent", "recommendation_agent",
+    "comparison_agent", "research_agent", "trust_agent", "price_agent", "recommendation_agent",
 ]
 
 
@@ -104,6 +104,54 @@ class Highlights(BaseModel):
     best_overall: int | None = None
     best_budget: int | None = None
     best_value: int | None = None
+    best_quality: int | None = None
+
+
+class TrustSignal(BaseModel):
+    """Our reading of the facts. `key` is a translation key without its `trust_` prefix."""
+
+    key: str
+    level: Literal["good", "caution"]
+    values: dict[str, Any] = Field(default_factory=dict)
+
+
+class TrustAssessment(BaseModel):
+    """Everything but `signals` and `level` comes from the source as is."""
+
+    offer_id: str
+    seller: str | None = None
+    seller_rating: float | None = None
+    seller_reviews: int | None = None
+    # availability, delivery, returns, warranty: the source's own words.
+    facts: dict[str, str] = Field(default_factory=dict)
+    sellers: int = 0
+    rating: float | None = None
+    review_count: int | None = None
+    rating_counts: dict[int, int] = Field(default_factory=dict)
+    signals: list[TrustSignal] = Field(default_factory=list)
+    missing: list[str] = Field(default_factory=list)
+    level: Literal["good", "caution", "insufficient"] = "insufficient"
+    checked_at: str = ""
+
+
+class PriceAnalysis(BaseModel):
+    """Recorded prices, without shipping. No forecast."""
+
+    offer_id: str
+    seller: str | None = None
+    current: float | None = None
+    first: float | None = None
+    lowest: float | None = None
+    highest: float | None = None
+    change: float = 0.0
+    observations: int = 0
+    days: int = 0
+    verdict: Literal["insufficient", "stable", "lowest", "between", "highest"] = "insufficient"
+    last_seen: str | None = None
+    target: float | None = None
+    target_reached: bool = False
+    # The price was checked again, but this seller no longer lists the product.
+    seller_gone: bool = False
 
 
 class Advice(BaseModel):
@@ -121,6 +169,8 @@ class ShoppingResponse(BaseModel):
     result: dict[str, Any] | None = None
     comparison: list[dict[str, Any]] = Field(default_factory=list)
     details_for: dict[str, Any] | None = None
+    trust: TrustAssessment | None = None
+    prices: PriceAnalysis | None = None
     agents: list[AgentName] = Field(default_factory=list)
     error_code: str | None = None
     offline_reason: str | None = None

@@ -133,7 +133,7 @@ def test_comparison_highlights_only_real_differences():
 def test_compare_selection_updates_navigation_and_is_limited():
     app = open_page("views/0_Decouvrir.py", current_result=_result())
     MemoryStore().add_favorite(_result()["recommendations"][0])
-    app = open_page("views/4_Favoris.py")
+    app = open_page("views/4_Suivi_des_prix.py")
     next(b for b in app.button if b.label == t("compare_add", "fr")).click().run()
     assert len(app.session_state["compare"]) == 1
     next(b for b in app.button if b.label == t("compare_added", "fr")).click().run()
@@ -213,7 +213,7 @@ def test_comparison_page_starts_with_the_best_and_follows_the_selection():
 
 
 def test_pages_without_data_show_an_empty_state():
-    for page, title in (("views/2_Comparaison.py", "compare_empty"), ("views/4_Favoris.py", "favorites_empty")):
+    for page, title in (("views/2_Comparaison.py", "compare_empty"), ("views/4_Suivi_des_prix.py", "favorites_empty")):
         app = open_page(page)
         assert any(t(title, "fr").replace("'", "&#x27;") in m.value for m in app.markdown)
         next(b for b in app.button if b.label == t("start_search", "fr")).click().run()
@@ -222,7 +222,7 @@ def test_pages_without_data_show_an_empty_state():
 
 def test_favorites_show_when_the_price_was_recorded():
     MemoryStore().add_favorite(_result()["recommendations"][0])
-    app = open_page("views/4_Favoris.py")
+    app = open_page("views/4_Suivi_des_prix.py")
     date = MemoryStore().favorites()[0]["added_at"]
     assert any(t("favorite_price_note", "fr", date=date) in m.value for m in app.markdown)
 
@@ -278,7 +278,7 @@ def test_unfinished_conversation_is_offered_to_the_next_session():
     # Finished: nothing is offered any more, except seeing the results again.
     last = open_page("views/1_Assistant_AI.py")
     assert not any(b.label == t("resume", "fr") for b in last.button)
-    press(last, t("see_again", "fr"))
+    last.button(key="see_again_0").click().run()
     assert not last.exception and "product-img" in shown(last)
 
 

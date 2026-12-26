@@ -4,7 +4,7 @@ import re
 from typing import Any
 
 from config.translations import t
-from models.agent_contracts import ComparisonReport
+from models.agent_contracts import ComparisonReport, PriceAnalysis
 
 _MONEY = r"\d+(?:[ \u00a0\u202f.,]\d{3})*(?:[.,]\d{1,2})?"
 _PRICE = re.compile(rf"({_MONEY})\s*(?:€|EUR\b|euros?\b)|(?:€|EUR)\s*({_MONEY})", re.I)
@@ -35,6 +35,15 @@ def comparison_text(report: ComparisonReport, products: list[dict[str, Any]], la
     return t(
         "chat_compare", lang, best=report.best_score_rank, cheapest=report.cheapest_rank,
         price=f"{cheapest['total_price']:.2f}",
+    )
+
+
+def price_text(prices: PriceAnalysis, lang: str) -> str:
+    if not prices.observations:
+        return t("price_none", lang)
+    return t(
+        f"price_{prices.verdict}", lang, n=prices.observations, current=f"{prices.current:.2f}",
+        lowest=f"{prices.lowest:.2f}", highest=f"{prices.highest:.2f}", days=prices.days,
     )
 
 

@@ -8,6 +8,11 @@ from models.customer_request import CustomerRequest, Preferences
 PRIORITY_BOOST = 2.0
 
 
+def usual_budget(request: CustomerRequest, preferences: dict[str, Any] | None) -> float | None:
+    """The saved budget, when the request gives none."""
+    return None if request.hard_constraints.max_budget else (preferences or {}).get("max_budget")
+
+
 def apply_preferences(
     request: CustomerRequest, preferences: dict[str, Any] | None
 ) -> CustomerRequest:

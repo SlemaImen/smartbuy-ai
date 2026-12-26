@@ -10,6 +10,14 @@ from services.request_analyzer import RequestAnalyzer, parse_amount
 CHEAPER = re.compile(r"moins cher|cheaper|günstiger|billiger|أرخص")
 COMPARE = re.compile(r"compar|vergleich|قارن")
 DETAILS = re.compile(r"détail|detail|avis|review|bewertung|تفاصيل|تقييم")
+TRUST = re.compile(
+    r"fiable|fiabilité|confiance|garantie|retours?\b|vendeur|trust|reliab|warranty|returns?\b|seller|"
+    r"seriös|vertrau|rückgabe|händler|موثوق|ضمان|إرجاع|البائع"
+)
+PRICES = re.compile(
+    r"(?:évolution|historique) (?:du|des) prix|bon moment|attendre|price (?:history|trend)|good time|wait\b|"
+    r"preis(?:verlauf|entwicklung)|abwarten|تاريخ السعر|تطور السعر"
+)
 FAVORITE = re.compile(r"favori|\bgarde|\bsave\b|\bkeep\b|speicher|\bmerk|احفظ|المفضلة")
 THANKS = re.compile(r"merci|thank|danke|شكرا|parfait|super|great")
 SMALL_TALK = re.compile(

@@ -247,6 +247,14 @@ def search_google_shopping(
     return GoogleShoppingSearch(products=products, status="live")
 
 
+def _store_shipping(store: dict[str, Any]) -> float | None:
+    if store.get("shipping_extracted") is not None:
+        return store["shipping_extracted"]
+    # Free shipping comes as a word, without an amount.
+    free = re.search(r"gratuit|gratis|free|kostenlos", str(store.get("shipping") or ""), re.I)
+    return 0.0 if free else None
+
+
 def fetch_product_page(token: str) -> dict[str, Any]:
     """Return images, specs, reviews and sellers for one product. Raises SerpApiError."""
     data = _serpapi_get({
@@ -259,7 +267,9 @@ def fetch_product_page(token: str) -> dict[str, Any]:
             "name": store.get("name"),
             "url": store.get("link"),
             "price": store.get("extracted_price"),
-            "shipping": store.get("shipping_extracted"),
+            "shipping": _store_shipping(store),
+            "rating": store.get("rating"),
+            "reviews": store.get("reviews"),
             "total": store.get("extracted_total") or store.get("extracted_price"),
             "offers": store.get("details_and_offers") or [],
         }
@@ -276,6 +286,7 @@ def fetch_product_page(token: str) -> dict[str, Any]:
         ],
         "rating": data.get("rating"),
         "review_count": data.get("reviews"),
+        "rating_counts": {r["stars"]: r["amount"] for r in data.get("ratings") or [] if "stars" in r and "amount" in r},
         "reviews": [
             {key: review.get(key) for key in ("title", "text", "rating", "source", "date")}
             for review in data.get("user_reviews", [])[:5]
