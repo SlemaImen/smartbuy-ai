@@ -33,8 +33,8 @@ def identity(lang: str) -> None:
     active = ai_available()
     status = t("status_ai" if active else "status_simple", lang)
     st.markdown(
-        f'<div class="agent-head"><span class="agent-face">{SPARK}</span><div><h1>SmartBuy</h1>'
-        f'<p>{escape(t("agent_role", lang))}<span class="agent-status{"" if active else " simple"}">'
+        f'<div class="agent-head"><span class="agent-face">{SPARK}</span><div><h1>Shopilot</h1>'
+        f'<p>{escape(t("tagline", lang))}<span class="agent-status{"" if active else " simple"}">'
         f"{escape(status)}</span></p></div></div>",
         unsafe_allow_html=True,
     )
@@ -81,6 +81,10 @@ def finding(report: AgentReport, lang: str) -> str:
         return t("did_trust_agent", lang, n=data["signals"], missing=data["missing"])
     if report.agent == "price_agent":
         return t("did_price_agent", lang, n=data["observations"])
+    if report.agent == "checkout_agent":
+        return t("did_checkout_agent", lang, n=data["checks"], alerts=data["alerts"])
+    if report.agent == "order_agent":
+        return t(f"order_{data['status']}", lang) if "status" in data else t("did_order_agent", lang, n=data["count"])
     return t(f"did_{report.agent}", lang)
 
 

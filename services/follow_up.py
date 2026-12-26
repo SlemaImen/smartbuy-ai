@@ -18,6 +18,14 @@ PRICES = re.compile(
     r"(?:évolution|historique) (?:du|des) prix|bon moment|attendre|price (?:history|trend)|good time|wait\b|"
     r"preis(?:verlauf|entwicklung)|abwarten|تاريخ السعر|تطور السعر"
 )
+# Needs a rank right after the verb: "buy the 2", not "I want to buy 2 phones".
+BUY = re.compile(
+    r"(?:ach[eè]te[rz]?|commande[rz]?|ajoute[rz]?|mets|buy|order|add|kaufen?|bestellen?|اشتر\w*|أضف|اطلب)\s+"
+    r"(?:(?:le|la|the|das|den|die|nummer|number|numéro|produit|product|produkt|المنتج|رقم)\s+|n°\s*|#)+\d"
+)
+ORDERS = re.compile(
+    r"\b(?:mes|ma|my|meine) (?:dernières? |last |latest |letzten? )?(?:commandes?|orders?|bestellung(?:en)?)\b|طلباتي|طلبي"
+)
 FAVORITE = re.compile(r"favori|\bgarde|\bsave\b|\bkeep\b|speicher|\bmerk|احفظ|المفضلة")
 THANKS = re.compile(r"merci|thank|danke|شكرا|parfait|super|great")
 SMALL_TALK = re.compile(

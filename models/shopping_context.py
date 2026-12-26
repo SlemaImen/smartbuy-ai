@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from models.agent_contracts import AgentReport, ComparisonReport, PriceAnalysis, Remark, TrustAssessment
 from models.customer_request import CustomerRequest
+from models.order import CheckoutSession, Order, PurchaseRequest
 from models.product import FilterResult, NormalizedProduct, ScoredProduct
 
 # Which fields of a request were given matters: saved preferences only complete the others.
@@ -39,6 +40,9 @@ class ShoppingContext(BaseModel):
     price_target: float | None = None
     refresh_price: bool = False
 
+    # What the checkout agent must prepare, from the cart page.
+    purchase: PurchaseRequest | None = None
+
     # Written by the agents
     request: CustomerRequest | None = None
     effective_request: CustomerRequest | None = None
@@ -56,6 +60,10 @@ class ShoppingContext(BaseModel):
     details: dict[str, Any] | None = None
     trust: TrustAssessment | None = None
     prices: PriceAnalysis | None = None
+    checkout: CheckoutSession | None = None
+    order: Order | None = None
+    orders: list[Order] = Field(default_factory=list)
+    in_cart: bool = False
     advice: str = ""
     reports: list[AgentReport] = Field(default_factory=list)
     # What the workflow changed on its own or with the person's agreement.

@@ -8,14 +8,14 @@ from config.settings import SUPPORTED_COUNTRIES
 from config.translations import t
 from models.agent_contracts import AgentName, OrchestrationPlan
 from models.shopping_context import ShoppingContext
-from services.follow_up import CHEAPER, COMPARE, DETAILS, FAVORITE, PRICES, SMALL_TALK, THANKS, TRUST, find_ranks, next_request
+from services.follow_up import BUY, CHEAPER, COMPARE, DETAILS, FAVORITE, ORDERS, PRICES, SMALL_TALK, THANKS, TRUST, find_ranks, next_request
 
 SEARCH_CHAIN: list[AgentName] = [
     "preference_agent", "search_agent", "filtering_agent", "evaluation_agent", "recommendation_agent",
 ]
 ORDER: list[AgentName] = [
     "preference_agent", "search_agent", "filtering_agent", "evaluation_agent",
-    "comparison_agent", "research_agent", "trust_agent", "price_agent", "recommendation_agent",
+    "comparison_agent", "research_agent", "trust_agent", "price_agent", "order_agent", "recommendation_agent",
 ]
 LANGUAGES = {"fr": "French", "en": "English", "ar": "Arabic", "de": "German"}
 
@@ -26,6 +26,12 @@ def complete_plan(plan: OrchestrationPlan, has_products: bool, may_ask: bool = T
     question = plan.question if may_ask else None
     if question:
         return plan.model_copy(update={"agents": [], "answer": None, "options": plan.options[:4]})
+    # A purchase is only prepared from the cart, never from a message.
+    agents.discard("checkout_agent")
+    if "order_agent" in agents:
+        return plan.model_copy(update={
+            "agents": ["order_agent", "recommendation_agent"], "question": None, "options": [], "answer": None,
+        })
     refused_question = bool(plan.question)
     needs_search = agents & {"preference_agent", "search_agent", "filtering_agent", "evaluation_agent"}
     if needs_search or refused_question or (agents and not has_products):
@@ -48,6 +54,12 @@ def keyword_plan(context: ShoppingContext) -> OrchestrationPlan:
 
     if SMALL_TALK.fullmatch(text):
         return OrchestrationPlan(agents=[], answer=t("chat_thanks" if THANKS.search(text) else "chat_welcome", context.lang))
+    if ORDERS.search(text):
+        return OrchestrationPlan(agents=["order_agent"])
+    if result and len(ranks) == 1 and BUY.search(text):
+        if all(p["rank"] != ranks[0] for p in result["recommendations"]):
+            return OrchestrationPlan(agents=[], answer=t("chat_bad_rank", context.lang))
+        return OrchestrationPlan(agents=[], cart_rank=ranks[0], answer=t("chat_in_cart", context.lang))
     if result and len(ranks) == 1 and FAVORITE.search(text):
         if all(p["rank"] != ranks[0] for p in result["recommendations"]):
             return OrchestrationPlan(agents=[], answer=t("chat_bad_rank", context.lang))
@@ -95,12 +107,12 @@ class LLMPlanner:
     def _accept(self, plan: OrchestrationPlan) -> OrchestrationPlan:
         if plan.delivery_country and plan.delivery_country not in SUPPORTED_COUNTRIES:
             raise ValueError(f"Supported countries: {', '.join(SUPPORTED_COUNTRIES)}")
-        if not (plan.agents or plan.question or plan.answer or plan.favorite_rank
+        if not (plan.agents or plan.question or plan.answer or plan.favorite_rank or plan.cart_rank
                 or plan.note or plan.delivery_country):
             raise ValueError("Choose at least one agent, a question or a direct answer.")
         plan = complete_plan(plan, bool(self.context.products), may_ask=not self.context.awaiting_answer)
         if "search_agent" not in plan.agents:
-            for rank in [*plan.ranks, *([plan.favorite_rank] if plan.favorite_rank else [])]:
+            for rank in [*plan.ranks, *filter(None, (plan.favorite_rank, plan.cart_rank))]:
                 self.context.product(rank)
         return plan
 

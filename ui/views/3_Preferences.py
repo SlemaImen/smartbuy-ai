@@ -10,6 +10,7 @@ from config.brands import BRANDS
 from config.settings import SUPPORTED_COUNTRIES
 from config.scoring_weights import get_weights
 from config.stores import STORES
+from security.spending_limits import SpendingLimits
 from services.smart_value import DEFAULT_SMART_WEIGHTS
 from ui.layout import init_session, page_title
 from config.translations import t
@@ -70,6 +71,14 @@ with st.container(border=True, key="panel-country"):
     )
     st.caption(t("prefs_soft", lang))
 
+with st.container(border=True, key="panel-limits"):
+    st.subheader(t("limits_title", lang), anchor=False)
+    limits = SpendingLimits.from_preferences(prefs)
+    left, right = st.columns(2)
+    limit_order = left.number_input(t("limit_order", lang), min_value=1.0, step=50.0, format="%.0f", value=limits.per_order)
+    limit_month = right.number_input(t("limit_month", lang), min_value=1.0, step=50.0, format="%.0f", value=limits.per_month)
+    st.caption(t("limits_help", lang))
+
 with st.container(border=True, key="panel-weights"):
     st.subheader(t("scoring_weights", lang), anchor=False)
     models = ("classic", "smart")
@@ -91,6 +100,7 @@ with st.container(horizontal=True, key="preference-actions"):
     if st.button(t("save", lang), type="primary", icon=":material/check:", disabled=not sum(weights.values())):
         store.set_preferences({
             "country": country, "max_budget": budget, "brands": brands, "stores": stores, "score_model": model, **weights,
+            "limit_order": limit_order, "limit_month": limit_month,
         })
         st.toast(t("saved_ok", lang), icon=":material/check_circle:")
     st.button(t("reset", lang), icon=":material/restart_alt:", on_click=reset_weights)
@@ -108,7 +118,7 @@ with st.container(border=True, key="panel-memory"):
     if st.button(t("clear_memory", lang), icon=":material/delete:", disabled=not confirmed):
         store.clear_all()
         store.set_preferences({"lang": lang})
-        for key in [k for k in st.session_state if str(k).startswith(("w_", "sv_", "chat_", "target_", "home_"))]:
+        for key in [k for k in st.session_state if str(k).startswith(("w_", "sv_", "chat_", "target_", "home_", "qty_", "last_order", "checkout_"))]:
             del st.session_state[key]
         st.session_state.current_result = None
         st.session_state.compare = {}

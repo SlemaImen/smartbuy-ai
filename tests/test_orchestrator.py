@@ -35,7 +35,7 @@ def chat(query, previous=None, plan=None, **values):
 
 def test_every_specialist_is_a_smolagents_agent():
     agents = [create(ShoppingContext(query="x")) for create in graph.FACTORIES.values()]
-    assert len(agents) == 9 and all(isinstance(agent, ToolCallingAgent) for agent in agents)
+    assert len(agents) == 11 and all(isinstance(agent, ToolCallingAgent) for agent in agents)
 
 
 def test_simple_search_does_not_call_every_agent():

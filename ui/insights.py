@@ -91,13 +91,13 @@ def _price_chart(history: list[dict[str, Any]], target: float | None, lang: str,
     if target:
         line.add_hline(
             y=target, line={"color": "#64716D", "width": 1, "dash": "dash"},
-            annotation={"text": f"{t('price_target', lang)} : {target:g} EUR", "font": {"color": "#14211F"}},
+            annotation={"text": f"{t('price_target', lang)} : {target:g} EUR"},
             annotation_position="bottom left",
         )
     line.update_layout(
         height=230, margin={"l": 10, "r": 10, "t": 20, "b": 10}, hovermode="x", showlegend=False,
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        xaxis={"showgrid": False, "nticks": 5, "tickformat": "%d/%m/%y"}, yaxis={"gridcolor": "#E5EAE7", "ticksuffix": " €", "nticks": 5},
+        xaxis={"showgrid": False, "nticks": 5, "tickformat": "%d/%m/%y"}, yaxis={"ticksuffix": " €", "nticks": 5},
     )
     st.plotly_chart(line, key=f"chart-{key}", config={"displayModeBar": False})
 

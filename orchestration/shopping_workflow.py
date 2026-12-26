@@ -18,7 +18,8 @@ logger = logging.getLogger(__name__)
 STEPS = {
     "orchestrator": "thinking", "preference_agent": "analyze", "search_agent": "search",
     "filtering_agent": "filter", "evaluation_agent": "scoring", "comparison_agent": "compare",
-    "research_agent": "details", "trust_agent": "details", "price_agent": "details", "recommendation_agent": "recommend",
+    "research_agent": "details", "trust_agent": "details", "price_agent": "details",
+    "checkout_agent": "details", "order_agent": "details", "recommendation_agent": "recommend",
 }
 
 

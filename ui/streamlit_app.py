@@ -1,4 +1,4 @@
-"""SmartBuy AI entry point: sets up the page frame and routes to the pages."""
+"""Shopilot entry point: sets up the page frame and routes to the pages."""
 
 import os
 import sys
@@ -9,7 +9,7 @@ import streamlit as st
 
 from ui.layout import apply_styles, footer, init_session, language_selector, navigation
 
-st.set_page_config(page_title="SmartBuy AI", page_icon=":material/shopping_bag:", layout="wide")
+st.set_page_config(page_title="Shopilot", page_icon=":material/shopping_bag:", layout="wide")
 lang = init_session()
 apply_styles(lang)
 page = navigation(lang)

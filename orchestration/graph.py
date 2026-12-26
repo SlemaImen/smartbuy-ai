@@ -13,6 +13,7 @@ Each node hands its work to a SmolAgents agent, or to a small service.
 
 import logging
 import operator
+import re
 import time
 from typing import Annotated, Any, Callable, TypedDict
 
@@ -22,19 +23,23 @@ from langgraph.types import Command, Send, interrupt
 
 from agents import (
     create_comparison_agent, create_evaluation_agent, create_filtering_agent, create_preference_agent,
-    create_price_agent, create_recommendation_agent, create_research_agent, create_search_agent, create_trust_agent,
+    create_checkout_agent, create_order_agent, create_price_agent, create_recommendation_agent, create_research_agent, create_search_agent, create_trust_agent,
 )
+from checkout.checkout_manager import CheckoutManager
+from checkout.order_manager import OrderManager
 from config.translations import t
 from models.agent_contracts import AgentEvent, AgentName, AgentReport, OrchestrationPlan, Pause, Remark
 from models.product import NormalizedProduct
 from models.shopping_context import ShoppingContext
 from orchestration.planning import LLMPlanner, keyword_plan
+from security.purchase_policy import PurchaseRefused
 from services.follow_up import NO, RETRY, YES
 from services.product_search import unique_offers
 from services.relaxation import propose, relax
 from services.request_preferences import apply_preferences, usual_budget
 from services.search_strategy import SearchTask, broaden, plan_searches
 from tools.memory_store import MemoryStore
+from tools.purchase_store import PurchaseStore
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +50,7 @@ FACTORIES: dict[AgentName, Callable[[ShoppingContext], Any]] = {
     "comparison_agent": create_comparison_agent, "research_agent": create_research_agent,
     "trust_agent": create_trust_agent, "price_agent": create_price_agent,
     "recommendation_agent": create_recommendation_agent,
+    "checkout_agent": create_checkout_agent, "order_agent": create_order_agent,
 }
 TASKS: dict[AgentName, str] = {
     "preference_agent": "Extract the purchase criteria from the message.",
@@ -55,6 +61,8 @@ TASKS: dict[AgentName, str] = {
     "research_agent": "Fetch the details of the requested product.",
     "trust_agent": "Check the seller, reviews, warranty and returns of the requested product.",
     "price_agent": "Analyze the recorded prices of the requested product.",
+    "checkout_agent": "Verify and prepare the requested purchase. Do not buy anything.",
+    "order_agent": "Get the reference and status of the orders.",
     "recommendation_agent": "Present and explain the recommendations.",
 }
 
@@ -90,12 +98,15 @@ def _emit(event: AgentEvent) -> None:
     get_stream_writer()(event)
 
 
-def run_agent(context: ShoppingContext, name: AgentName, label: str | None = None) -> AgentReport:
+def run_agent(
+    context: ShoppingContext, name: AgentName, label: str | None = None, manager: Any = None,
+) -> AgentReport:
     """Delegate to one SmolAgents agent and return its report. Never raises."""
     _emit(AgentEvent(agent=name, state="start", label=label))
     started = time.perf_counter()
     try:
-        FACTORIES[name](context)(TASKS[name])
+        agent = FACTORIES[name](context, manager) if manager else FACTORIES[name](context)
+        agent(TASKS[name])
         report = context.last_report(name)
     except Exception:
         logger.exception("%s crashed", name)
@@ -192,6 +203,11 @@ def _memory_nodes(store: MemoryStore | None):
     def save_favorite(context: ShoppingContext, rank: int) -> None:
         store.add_favorite(context.product(rank))
 
+    def add_to_cart(context: ShoppingContext, rank: int) -> None:
+        item = PurchaseStore(store.path).add(context.product(rank))
+        context.in_cart = True
+        context.remarks.append(Remark(key="remark_cart", values={"name": re.sub(r"[][*_`<>!$]", " ", item.name[:80])}))
+
     def remember(state: WorkflowState) -> dict[str, Any]:
         if store is None:
             return {}
@@ -201,15 +217,23 @@ def _memory_nodes(store: MemoryStore | None):
         if any(p["rank"] == plan.favorite_rank for p in context.products):
             save_favorite(context, plan.favorite_rank)
             plan.favorite_rank = None
+        if any(p["rank"] == plan.cart_rank for p in context.products):
+            add_to_cart(context, plan.cart_rank)
+            plan.cart_rank = None
         return {"context": context.dump(), "plan": plan.model_dump()}
 
     def finish(state: WorkflowState) -> dict[str, Any]:
-        rank = (state["plan"] or {}).get("favorite_rank")
-        if store and rank and not state["error"]:
-            context = _load(state)
-            if any(p["rank"] == rank for p in context.products):
-                save_favorite(context, rank)
-        return {}
+        plan = state["plan"] or {}
+        favorite, cart = plan.get("favorite_rank"), plan.get("cart_rank")
+        if not store or state["error"] or not (favorite or cart):
+            return {}
+        context = _load(state)
+        ranks = {p["rank"] for p in context.products}
+        if favorite in ranks:
+            save_favorite(context, favorite)
+        if cart in ranks:
+            add_to_cart(context, cart)
+        return {"context": context.dump()}
 
     return remember, finish
 
@@ -248,6 +272,48 @@ def _price_node(store: MemoryStore | None):
         return update
 
     return node
+
+
+def _purchase_nodes(store: MemoryStore | None):
+    """Prepare, wait for the person's authorization, execute, then follow the order."""
+    def managers(context: ShoppingContext) -> tuple[CheckoutManager, OrderManager]:
+        purchases = PurchaseStore(store.path if store else None)
+        return CheckoutManager(purchases, context.preferences), OrderManager(purchases)
+
+    def prepare(state: WorkflowState) -> dict[str, Any]:
+        context = _load(state)
+        report = run_agent(context, "checkout_agent", manager=managers(context)[0])
+        return {
+            "context": context.dump(), **_after(state, "checkout_agent"),
+            "error": (report.error_code or "agent_error") if report.status == "error" else None,
+        }
+
+    def authorize(state: WorkflowState) -> dict[str, Any]:
+        """Continues only with an authorization recorded by the interface: a text such as "yes" is refused."""
+        context = _load(state)
+        answer = interrupt(Pause(kind="authorization", text=t("ask_authorization", context.lang)).model_dump())
+        try:
+            context.order = managers(context)[0].execute(context.checkout.id, str(answer.get("authorization") or ""))
+        except PurchaseRefused as exc:
+            return {"error": exc.reason}
+        return {"context": context.dump(), "todo": ["order_agent"]}
+
+    def follow(state: WorkflowState) -> dict[str, Any]:
+        context = _load(state)
+        report = run_agent(context, "order_agent", manager=managers(context)[1])
+        return {
+            "context": context.dump(), **_after(state, "order_agent"),
+            "error": (report.error_code or "agent_error") if report.status == "error" else None,
+        }
+
+    return prepare, authorize, follow
+
+
+def after_checkout(state: WorkflowState) -> str:
+    checkout = state["context"]["checkout"]
+    if state["error"] or not checkout or any(c["status"] == "blocked" for c in checkout["checks"]):
+        return "finish"
+    return "authorize_purchase"
 
 
 def after_filtering(state: WorkflowState) -> str:
@@ -388,6 +454,8 @@ def search_failed(state: WorkflowState) -> Command:
 def build_graph(store: MemoryStore | None = None, checkpointer=None):
     remember, finish = _memory_nodes(store)
     graph = StateGraph(WorkflowState)
+    prepare_purchase, authorize, follow_orders = _purchase_nodes(store)
+    special = {"price_agent": _price_node(store), "checkout_agent": prepare_purchase, "order_agent": follow_orders}
     simple_agents = [name for name in FACTORIES if name != "search_agent"]
     destinations = ["prepare_search", *simple_agents, "finish"]
 
@@ -395,7 +463,8 @@ def build_graph(store: MemoryStore | None = None, checkpointer=None):
     graph.add_node("ask_user", ask_user, destinations=("plan",))
     graph.add_node("remember", remember)
     for name in simple_agents:
-        graph.add_node(name, _price_node(store) if name == "price_agent" else _agent_node(name))
+        graph.add_node(name, special.get(name) or _agent_node(name))
+    graph.add_node("authorize_purchase", authorize)
     graph.add_node("prepare_search", prepare_search)
     graph.add_node("search_agent", search)
     graph.add_node("merge_searches", merge_searches)
@@ -409,8 +478,11 @@ def build_graph(store: MemoryStore | None = None, checkpointer=None):
     for name in simple_agents:
         if name == "filtering_agent":
             graph.add_conditional_edges(name, after_filtering, ["relax", *destinations])
+        elif name == "checkout_agent":
+            graph.add_conditional_edges(name, after_checkout, ["authorize_purchase", "finish"])
         else:
             graph.add_conditional_edges(name, next_agent, destinations)
+    graph.add_conditional_edges("authorize_purchase", next_agent, destinations)
     graph.add_conditional_edges("prepare_search", fan_out, ["search_agent"])
     graph.add_edge("search_agent", "merge_searches")
     graph.add_conditional_edges("merge_searches", after_search, ["broaden", "search_failed", *destinations])

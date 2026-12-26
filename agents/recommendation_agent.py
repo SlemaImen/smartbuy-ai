@@ -8,7 +8,7 @@ from config.prompts import RECOMMENDATION_PROMPT
 from config.translations import t
 from models.agent_contracts import Advice, AgentReport
 from models.shopping_context import ShoppingContext
-from services.advice import check_advice, comparison_text, price_text, search_text
+from services.advice import check_advice, comparison_text, orders_text, price_text, search_text
 from tools.shopping_tools import build_result, recommendation_tool
 
 NAME = "recommendation_agent"
@@ -48,6 +48,11 @@ def _facts(context: ShoppingContext) -> dict[str, Any]:
         facts["trust"] = context.trust.model_dump()
     if context.prices:
         facts["recorded_prices"] = context.prices.model_dump()
+    if context.last_report("order_agent"):
+        facts["orders"] = [
+            {"merchant": o.merchant, "status": o.status, "simulated": o.simulated, "amount": o.spent, "reference": o.reference,
+             "date": o.created_at.date().isoformat(), "items": [i.name for i in o.items]} for o in context.orders
+        ]
     if context.details:
         facts["details"] = {
             "rank": context.details_for["rank"],
@@ -63,6 +68,7 @@ def _amounts(context: ShoppingContext) -> list[Any]:
     stores = (context.details or {}).get("stores", [])
     prices = context.prices
     return [
+        [o.spent for o in context.orders],
         prices and [prices.current, prices.first, prices.lowest, prices.highest, abs(prices.change), prices.target],
         context.query, [m["text"] for m in context.history if m["role"] == "user"],
         request.get("hard_constraints", {}).get("max_budget"),
@@ -74,7 +80,9 @@ def _amounts(context: ShoppingContext) -> list[Any]:
 
 def write_template(context: ShoppingContext) -> AgentReport:
     """Write the answer without a language model."""
-    if context.comparison:
+    if context.last_report("order_agent"):
+        context.advice = orders_text(context.orders, context.lang)
+    elif context.comparison:
         context.advice = comparison_text(context.comparison, context.compared, context.lang)
     elif context.trust:
         context.advice = t(f"chat_trust_{context.trust.level}", context.lang, seller=context.trust.seller or "?")
