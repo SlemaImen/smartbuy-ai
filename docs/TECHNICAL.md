@@ -133,7 +133,7 @@ A product found through Google Shopping belongs to an unknown merchant system, s
 
 Redirected and unpaid orders count against the monthly limit until the person says they did not buy.
 
-**Known limits.** The database is a local file without encryption, and the audit log can be erased from Preferences. The app has one profile and no login: do not host it for several people. The postal code is saved locally; it is not sent to sellers.
+**Known limits.** The database is a local file without encryption, and the audit log can be erased from Preferences. The app has one profile and no login: do not host it for several people without the demo mode. The postal code is saved locally; it is not sent to sellers.
 
 ## 8. Installation and environment variables
 
@@ -149,6 +149,9 @@ See the [README](../README.md#quick-start) for the installation.
 | `SHOPIFY_STOREFRONT_TOKEN` | No | Storefront access, if the store requires a token |
 | `SHOPIFY_ADMIN_TOKEN` | No | Order status, scope `read_orders` only |
 | `SHOPILOT_DB` | No | Database file. `SMARTBUY_DB` still works; the default stays `data/smartbuy.db` |
+| `SHOPILOT_DEMO` | No | `1` for a [public demo](../README.md#public-demo) |
+| `SHOPILOT_DEMO_VISITOR_LIMIT`, `SHOPILOT_DEMO_DAILY_LIMIT` | No | Paid requests per visit (5) and per day (20) |
+| `SHOPILOT_DEMO_DIR` | No | Folder of the visitors' temporary files |
 
 Only offers in EUR are used.
 
@@ -164,6 +167,7 @@ The tests use no network, no key and a temporary database.
 |---|---|
 | `test_purchase.py` | Cart, limits, authorization, expiry, duplicates, adapters, orders, audit, purchase workflow |
 | `test_purchase_pages.py` | Cart, orders, statistics and dashboard screens |
+| `test_demo.py` | Separate visitors, search limits, Sandbox only |
 | `test_agents.py`, `test_orchestrator.py`, `test_workflow_graph.py` | Agents, delegation, pauses, resuming |
 | `test_scoring.py`, `test_rules.py`, `test_goal_agent.py`, `test_insights.py` | Recommendation engines, Smart Value, trust, prices |
 | `test_ui_pages.py` | Every page in the four languages |

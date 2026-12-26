@@ -12,6 +12,7 @@ from typing import Any
 import requests
 
 from models.product import Product
+from services import demo
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ class ShopifyClient:
     @classmethod
     def from_env(cls) -> "ShopifyClient | None":
         domain = os.getenv("SHOPIFY_STORE_DOMAIN", "").strip()
-        if not domain:
+        if not domain or demo.enabled():
             return None
         try:
             return cls(domain, os.getenv("SHOPIFY_STOREFRONT_TOKEN") or None, os.getenv("SHOPIFY_ADMIN_TOKEN") or None)

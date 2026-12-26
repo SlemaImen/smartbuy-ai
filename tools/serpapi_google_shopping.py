@@ -6,6 +6,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any
 
 import requests
@@ -14,6 +15,7 @@ from dotenv import load_dotenv
 from config.brands import find_brands
 from config.settings import MAX_RESULTS_PER_PLATFORM, SERPAPI_ENGINE
 from models.product import Product
+from services import demo
 
 
 SERPAPI_SEARCH_URL = "https://serpapi.com/search"
@@ -179,6 +181,8 @@ def _serpapi_get(params: dict[str, Any]) -> dict[str, Any]:
             "no local demo products were used.",
             status="missing_key",
         )
+    if demo.enabled() and not demo.take_request():
+        raise SerpApiError("The demo has no search left for now.", status="demo_limit")
 
     try:
         response = requests.get(
@@ -224,13 +228,17 @@ def search_google_shopping(
     country_code = country.lower()
     language = "fr" if country_code in {"be", "fr"} else "nl" if country_code == "nl" else "de"
     logger.info("SerpApi request: query=%r country=%s", query, country_code)
+    key = f"{country_code}|{' '.join(query.lower().split())}"
+    cached = demo.cached_search(key) if demo.enabled() else None
     try:
-        payload = _serpapi_get({
+        payload = cached[1] if cached else _serpapi_get({
             "engine": SERPAPI_ENGINE, "q": query, "gl": country_code, "hl": language,
         })
     except SerpApiError as exc:
         return GoogleShoppingSearch(products=[], status=exc.status, message=str(exc))
 
+    if demo.enabled() and not cached:
+        demo.keep_search(key, payload)
     products = [
         product
         for item in payload.get("shopping_results", [])
@@ -243,6 +251,10 @@ def search_google_shopping(
             status="no_results",
             message="SerpApi returned no usable Google Shopping products for this search.",
         )
+    if cached:
+        # These prices were seen when the search was made, not now.
+        for product in products:
+            product.collected_at = datetime.fromtimestamp(cached[0], timezone.utc)
     logger.info("SerpApi search returned %d usable products.", len(products))
     return GoogleShoppingSearch(products=products, status="live")
 

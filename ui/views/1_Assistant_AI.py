@@ -11,6 +11,7 @@ import streamlit as st
 from config.settings import SUPPORTED_COUNTRIES
 from config.translations import EXAMPLES, t
 from orchestration.shopping_assistant import ConversationState, Reply, ShoppingAssistant
+from services import demo
 from ui.agent_view import LiveWork, ai_available, identity, understood, work_html
 from ui.components import comparison_view, details_view, plain, product_grid, rejected_list
 from ui.explanations import CRITERIA
@@ -240,7 +241,7 @@ def greeting() -> None:
         if log or busy:
             return  # the conversation has started: only the introduction stays
         if not ai_available():
-            st.caption(f":material/info: {t('offline_no_credentials', lang)}")
+            st.caption(f":material/info: {t('demo_simple' if demo.enabled() else 'offline_no_credentials', lang)}")
         if saved:
             st.markdown(t("saved_turn", lang, query=plain(saved.context.query[:90])))
             with st.container(horizontal=True, gap="small", key="chips-saved"):
@@ -311,7 +312,8 @@ with st.container(key="chat-head", horizontal=True, vertical_alignment="center",
 busy = bool(st.session_state.get("pending_prompt") or st.session_state.get("pending_resume"))
 greeting()
 if not log and not busy:
-    how_it_works(lang)
+    if not demo.enabled():  # leaves room for the demo notice
+        how_it_works(lang)
 
 for i, entry in enumerate(log):
     with message(entry["role"], str(i)):

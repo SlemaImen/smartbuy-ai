@@ -11,6 +11,7 @@ from config.settings import SUPPORTED_COUNTRIES
 from config.scoring_weights import get_weights
 from config.stores import STORES
 from security.spending_limits import SpendingLimits
+from services import demo
 from services.smart_value import DEFAULT_SMART_WEIGHTS
 from ui.layout import init_session, page_title
 from config.translations import t
@@ -107,7 +108,7 @@ with st.container(horizontal=True, key="preference-actions"):
 
 with st.container(border=True, key="panel-memory"):
     st.subheader(t("memory", lang), anchor=False)
-    st.caption(t("memory_caption", lang))
+    st.caption(t("demo_memory" if demo.enabled() else "memory_caption", lang))
     if prefs.get("notes"):
         st.markdown(f"**{t('notes', lang)}**")
         for i, note in enumerate(prefs["notes"]):

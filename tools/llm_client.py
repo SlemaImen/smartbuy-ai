@@ -15,6 +15,8 @@ from dotenv import load_dotenv
 from smolagents import ChatMessage, MessageRole, Model, OpenAIModel, TokenUsage
 from smolagents.models import ChatMessageToolCall, ChatMessageToolCallFunction
 
+from services import demo
+
 load_dotenv()
 logger = logging.getLogger(__name__)
 
@@ -51,6 +53,8 @@ def create_message(**params: Any):
         **params,
     }
     try:
+        if demo.enabled():
+            raise LLMUnavailable("no_credentials")
         return get_client().beta.messages.create(**params)
     except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
         raise LLMUnavailable("auth") from None
@@ -156,6 +160,8 @@ def _openai_base() -> str:
 
 def get_model(effort: str = "low") -> Model:
     """Model used by the agents. Claude wins when both are configured, unless LLM_PROVIDER says otherwise."""
+    if demo.enabled():  # strangers must not spend the owner's credit
+        raise LLMUnavailable("no_credentials")
     provider = (os.getenv("LLM_PROVIDER") or "").lower()
     if provider != "openai":
         try:
