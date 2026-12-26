@@ -2,7 +2,7 @@
 
 import logging
 import uuid
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from typing import Any, Callable, Iterator
 
@@ -17,6 +17,9 @@ from orchestration.graph import WorkflowState, build_graph, new_state
 from tools.memory_store import MemoryStore
 
 logger = logging.getLogger(__name__)
+
+# Purchases waiting for an authorization are kept apart from conversations.
+PURCHASE_THREAD = "purchase-"
 
 
 @dataclass
@@ -64,16 +67,18 @@ class Orchestrator:
         with SqliteSaver.from_conn_string(str(self.store.checkpoint_path)) as saver:
             yield saver
 
-    def unfinished(self, thread: str | None = None) -> Unfinished | None:
-        """The given saved turn, or the most recent one."""
+    def unfinished(self, thread: str | None = None, purchases: bool = False) -> Unfinished | None:
+        """The given saved turn, or the most recent conversation, or else the most recent purchase."""
         if self.store is None or not self.store.checkpoint_path.exists():
             return None
         with self._checkpoints() as saver:
             if thread is None:
-                latest = next(iter(saver.list(None, limit=1)), None)
-                if latest is None:
+                # Closed before the next read: a listing left open keeps the saver locked.
+                with closing(saver.list(None)) as saved:
+                    threads = (c.config["configurable"]["thread_id"] for c in saved)
+                    thread = next((name for name in threads if name.startswith(PURCHASE_THREAD) == purchases), None)
+                if thread is None:
                     return None
-                thread = latest.config["configurable"]["thread_id"]
             snapshot = build_graph(self.store, saver).get_state({"configurable": {"thread_id": thread}})
         # Not `next`: it leaves out a step whose result is saved but not yet applied.
         if not snapshot.tasks or "context" not in snapshot.values:
@@ -138,6 +143,7 @@ class Orchestrator:
         return ShoppingResponse(
             text=text, options=pause.options if pause else [], pause=pause, result=None if pause else context.result,
             comparison=context.compared, details_for=context.details_for,
-            trust=context.trust, prices=context.prices, agents=state.get("ran", []),
+            trust=context.trust, prices=context.prices, checkout=context.checkout, order=context.order,
+            orders=context.orders, in_cart=context.in_cart, agents=state.get("ran", []),
             error_code=error, offline_reason=context.llm_failure, reports=context.reports,
         )

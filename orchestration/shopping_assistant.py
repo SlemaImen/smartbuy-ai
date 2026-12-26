@@ -6,6 +6,7 @@ from typing import Any, Callable
 
 from models.agent_contracts import AgentEvent, AgentReport, OrchestrationPlan, Pause, PriceAnalysis, ShoppingResponse, TrustAssessment
 from models.customer_request import CustomerRequest
+from models.order import Order
 from models.shopping_context import ShoppingContext
 from orchestration.orchestrator import Orchestrator, Unfinished
 from tools.memory_store import MemoryStore
@@ -45,6 +46,8 @@ class Reply:
     prices: PriceAnalysis | None = None
     # Seller whose recorded prices were analyzed.
     seller: str | None = None
+    orders: list[Order] = field(default_factory=list)
+    in_cart: bool = False
     options: list[str] = field(default_factory=list)
     result: dict[str, Any] | None = None
     offline_reason: str | None = None
@@ -139,7 +142,8 @@ class ShoppingAssistant:
         return Reply(
             text=response.text, products=result["recommendations"] if result else [],
             comparison=response.comparison, details_for=response.details_for,
-            trust=response.trust, prices=response.prices, seller=response.prices and response.prices.seller, options=response.options,
+            trust=response.trust, prices=response.prices, seller=response.prices and response.prices.seller, orders=response.orders,
+            in_cart=response.in_cart, options=response.options,
             result=result, offline_reason=response.offline_reason, agents=response.agents,
             pause=response.pause, reports=response.reports,
         )

@@ -1,16 +1,26 @@
 [client]
 toolbarMode = "minimal"
 
+# Light or dark follows the browser's setting.
 [theme]
-base = "light"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap, sans-serif"
+baseRadius = "14px"
+buttonRadius = "12px"
+showWidgetBorder = true
+chartCategoricalColors = ["#0F766E", "#D69E36", "#5B6FB5"]
+
+[theme.light]
 primaryColor = "#0F766E"
 backgroundColor = "#F7F8F6"
 secondaryBackgroundColor = "#EEF2EF"
 textColor = "#14211F"
 linkColor = "#0F766E"
 borderColor = "#E5EAE7"
-font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap, sans-serif"
-baseRadius = "14px"
-buttonRadius = "12px"
-showWidgetBorder = true
-chartCategoricalColors = ["#0F766E", "#D69E36", "#5B6FB5"]
+
+[theme.dark]
+primaryColor = "#12857A"
+backgroundColor = "#0F1614"
+secondaryBackgroundColor = "#1D2825"
+textColor = "#E8EFEC"
+linkColor = "#5CC9BA"
+borderColor = "#2A3834"

@@ -5,6 +5,7 @@ from typing import Any
 
 from config.translations import t
 from models.agent_contracts import ComparisonReport, PriceAnalysis
+from models.order import Order
 
 _MONEY = r"\d+(?:[ \u00a0\u202f.,]\d{3})*(?:[.,]\d{1,2})?"
 _PRICE = re.compile(rf"({_MONEY})\s*(?:€|EUR\b|euros?\b)|(?:€|EUR)\s*({_MONEY})", re.I)
@@ -45,6 +46,16 @@ def price_text(prices: PriceAnalysis, lang: str) -> str:
         f"price_{prices.verdict}", lang, n=prices.observations, current=f"{prices.current:.2f}",
         lowest=f"{prices.lowest:.2f}", highest=f"{prices.highest:.2f}", days=prices.days,
     )
+
+
+def orders_text(orders: list[Order], lang: str) -> str:
+    if not orders:
+        return t("chat_no_order", lang)
+    last = orders[0]
+    return t(
+        "chat_orders", lang, n=len(orders), merchant=re.sub(r"[][*_`<>!$]", " ", last.merchant),
+        amount=f"{last.spent:.2f}", status=t(f"order_{last.status}", lang).lower(),
+    ) + (" " + t("chat_order_sandbox", lang) if last.simulated else "")
 
 
 def _amount(text: str) -> float:

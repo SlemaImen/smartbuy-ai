@@ -4,9 +4,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from models.order import CheckoutSession, Order
+
 AgentName = Literal[
     "preference_agent", "search_agent", "filtering_agent", "evaluation_agent",
     "comparison_agent", "research_agent", "trust_agent", "price_agent", "recommendation_agent",
+    "checkout_agent", "order_agent",
 ]
 
 
@@ -44,9 +47,10 @@ class Pause(BaseModel):
 
     question: information is missing. validation: a change needs their agreement.
     failed: every search failed, and can be tried again.
+    authorization: a purchase is ready. Only a recorded authorization continues it, never a message.
     """
 
-    kind: Literal["question", "validation", "failed"]
+    kind: Literal["question", "validation", "failed", "authorization"]
     text: str
     options: list[str] = Field(default_factory=list)
 
@@ -71,6 +75,9 @@ class OrchestrationPlan(BaseModel):
     )
     favorite_rank: int | None = Field(
         None, description="Rank to save, only if the person asks to keep or save a product."
+    )
+    cart_rank: int | None = Field(
+        None, description="Rank to put in the cart, only if the person asks to buy, order or add a product to it."
     )
     delivery_country: str | None = Field(
         None, description="BE, FR, NL or DE, only if the person asks to remember it."
@@ -171,6 +178,11 @@ class ShoppingResponse(BaseModel):
     details_for: dict[str, Any] | None = None
     trust: TrustAssessment | None = None
     prices: PriceAnalysis | None = None
+    checkout: CheckoutSession | None = None
+    order: Order | None = None
+    orders: list[Order] = Field(default_factory=list)
+    # A product was put in the cart.
+    in_cart: bool = False
     agents: list[AgentName] = Field(default_factory=list)
     error_code: str | None = None
     offline_reason: str | None = None

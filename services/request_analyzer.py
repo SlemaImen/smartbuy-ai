@@ -20,7 +20,7 @@ _BUDGET_WORDS = (
 )
 _UNIT = r"(go|gb|to|tb|جيجا|تيرا)"
 
-_CATEGORIES = {
+CATEGORIES = {
     "headphones": r"casques?|écouteurs|headphones?|headset|earbuds|kopfhörer|airpods|سماعات|سماعة",
     "laptop": r"ordinateurs? portables?|pc portables?|laptops?|notebooks?|macbook|حاسوب|لابتوب",
     "smartphone": r"smartphones?|téléphones?|telephones?|phones?|handys?|iphone|هاتف|جوال",
@@ -114,7 +114,7 @@ class RequestAnalyzer:
         text = raw_query.lower().translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))
         excluded = self._excluded_brands(text)
         brands = [b for b in find_brands(text) if b not in excluded]
-        category = _first_match(_CATEGORIES, text) or "other"
+        category = _first_match(CATEGORIES, text) or "other"
 
         return CustomerRequest(
             raw_query=raw_query,

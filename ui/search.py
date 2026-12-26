@@ -8,6 +8,7 @@ import streamlit as st
 from orchestration.shopping_assistant import ConversationState, Reply, ShoppingAssistant
 from config.brands import BRANDS
 from config.settings import SUPPORTED_COUNTRIES
+from services.request_analyzer import CATEGORIES
 from orchestration.shopping_workflow import run_pipeline, understand_request
 from models.customer_request import CustomerRequest
 from ui.components import size_label
@@ -45,6 +46,10 @@ def apply_filters(request: CustomerRequest, filters: dict[str, Any]) -> Customer
         updates["brands"] = brands
         updates["excluded_brands"] = [b for b in request.excluded_brands if b not in brands]
         updates["search_terms"] = " ".join([terms, *extra]) if len(brands) == 1 else terms
+    category = filters.get("category")
+    if category and category != request.category:
+        updates["category"] = category
+        updates["search_terms"] = f"{category} {updates.get('search_terms') or request.search_terms or request.raw_query}"
     return request.model_copy(update=updates)
 
 
@@ -135,7 +140,7 @@ def search_form(lang: str) -> tuple[str, dict[str, Any], bool]:
     saved = st.session_state.setdefault("search_filters", {})
     # Streamlit drops widget values when another page is shown, so they are restored here.
     st.session_state.setdefault("search_query", st.session_state.get("last_query", ""))
-    for name in (*LIMIT_FILTERS, "brands"):
+    for name in (*LIMIT_FILTERS, "brands", "category"):
         st.session_state.setdefault(f"filter_{name}", saved.get(name, [] if name == "brands" else None))
 
     country = st.session_state.store.preferences().get("country", "BE")
@@ -169,7 +174,11 @@ def search_form(lang: str) -> tuple[str, dict[str, Any], bool]:
                     t("brand", lang), sorted(BRANDS, key=str.lower), key="filter_brands",
                     placeholder=t("filter_any", lang),
                 )
-                columns = st.columns(3)
+                columns = st.columns(4)
+                values["category"] = columns[3].selectbox(
+                    t("category", lang), [None, *CATEGORIES], key="filter_category", placeholder=t("filter_any", lang),
+                    format_func=_any(lang, lambda v: t(f"cat_{v}", lang)),
+                )
                 values["min_ram_gb"] = columns[0].selectbox(
                     t("filter_ram", lang), [None, 4, 8, 12, 16, 32, 64], key="filter_min_ram_gb",
                     placeholder=t("filter_any", lang),

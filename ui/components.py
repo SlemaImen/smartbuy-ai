@@ -10,6 +10,7 @@ from services.price_analysis import offer_price
 from services.product_research_agent import ProductResearchAgent
 from services.trust_analysis import find_store, seller_facts
 from config.stores import sold_by
+from tools.purchase_store import PurchaseStore
 from tools.serpapi_google_shopping import SerpApiError
 from ui.explanations import CRITERIA, explain
 from config.translations import t
@@ -64,7 +65,7 @@ def score_ring(score: float, lang: str) -> str:
     return (
         f'<div class="score" title="{escape(t("ai_score_help", lang))}">'
         f'<div class="score-ring" role="img" aria-label="{escape(label)} {value}/100" '
-        f'style="background: conic-gradient(#0F766E {value}%, #DCEFEA {value}%)">'
+        f'style="background: conic-gradient(var(--accent) {value}%, var(--track) {value}%)">'
         f'<span>{value}</span></div><div class="score-label">{escape(label)}</div></div>'
     )
 
@@ -195,6 +196,12 @@ def _toggle_compare(product: dict[str, Any]) -> None:
         compared[product["offer_id"]] = product
 
 
+def _add_to_cart(product: dict[str, Any], lang: str) -> None:
+    PurchaseStore(st.session_state.store.path).add(product)
+    st.session_state.pop(f"qty_{product['offer_id']}", None)
+    st.toast(t("added_to_cart", lang), icon=":material/shopping_cart:")
+
+
 def product_card(
     product: dict[str, Any], lang: str, key: str, favorite_ids: set[str],
     featured: bool = False, show_rank: bool = True,
@@ -220,6 +227,10 @@ def product_card(
                     key=f"{key}_compare", disabled=full,
                     help=t("compare_full", lang) if full else None,
                     on_click=_toggle_compare, args=(product,), width="stretch",
+                )
+                st.button(
+                    "", icon=":material/add_shopping_cart:", key=f"{key}_cart", help=t("add_to_cart", lang),
+                    on_click=_add_to_cart, args=(product, lang),
                 )
                 is_favorite = product["offer_id"] in favorite_ids
                 st.button(
@@ -306,6 +317,10 @@ def _comparison_rows(
 
     facts = [seller_facts(p, pages[p["offer_id"]]) if p["offer_id"] in pages else {} for p in products]
     stores = [find_store(p, pages[p["offer_id"]]) if p["offer_id"] in pages else None for p in products]
+    # Sellers of the product page are sorted by price.
+    elsewhere = [
+        next((s for s in pages.get(p["offer_id"], {}).get("stores", []) if s is not own), None) for p, own in zip(products, stores)
+    ]
     performance = [
         p["breakdown"]["performance"] if same_search and "performance" not in p["unknown_criteria"] else None
         for p in products
@@ -322,6 +337,7 @@ def _comparison_rows(
         row(t("battery", lang), spec("battery_hours"), lambda v: f"{v:g} h", max),
         row(t("performance", lang), performance, lambda v: f"{v:.0f}/100"),
         row(t("seller", lang), field("seller_name"), str),
+        row(t("best_elsewhere", lang), elsewhere, lambda s: f"{s['total']:.2f} EUR · {s['name']}"),
         row(t("fact_seller_rating", lang), [(s or {}).get("rating") for s in stores], lambda v: f"★ {v:.1f}", max),
         *(row(t(f"fact_{name}", lang), [f.get(name) for f in facts], str) for name in ("availability", "warranty", "returns")),
     ]
@@ -346,7 +362,7 @@ def comparison_html(
         if not known:
             missing.append(label)
             continue
-        best = pick(known) if pick and len(set(known)) > 1 else None
+        best = pick(known) if pick and len({str(v) for v in known}) > 1 else None
         cells = ""
         for value, text in zip(values, shown):
             if text is None:

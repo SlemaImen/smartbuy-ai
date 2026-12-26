@@ -4,6 +4,7 @@ import logging
 from dataclasses import dataclass, field
 
 from config.stores import sold_by
+from integrations.shopify_client import ShopifyClient, ShopifyError
 from models.customer_request import CustomerRequest
 from models.product import NormalizedProduct
 from tools.product_normalizer import ProductNormalizer
@@ -27,9 +28,18 @@ def find_products(request: CustomerRequest) -> SearchOutcome:
         "Internet search completed: status=%s products=%d country=%s",
         search.status, len(search.products), country,
     )
+    products, status, notice = list(search.products), search.status, search.message
+    if shop := ShopifyClient.from_env():
+        try:
+            own = shop.search(request.search_terms or request.raw_query, country)
+        except ShopifyError as exc:
+            logger.warning("Shopify search failed: %s", exc)
+            own = []
+        if own:
+            products, status, notice = products + own, "live", None
     normalizer = ProductNormalizer()
-    products = [normalizer.normalize(product) for product in search.products]
-    return SearchOutcome(search.status, search.message, unique_offers(products, request.stores))
+    products = [normalizer.normalize(product) for product in products]
+    return SearchOutcome(status, notice, unique_offers(products, request.stores))
 
 
 def unique_offers(products: list[NormalizedProduct], stores: list[str]) -> list[NormalizedProduct]:

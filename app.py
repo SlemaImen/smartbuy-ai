@@ -1,4 +1,4 @@
-"""CLI entry point for SmartBuy AI — runs the pipeline on a query."""
+"""CLI entry point for Shopilot — runs the pipeline on a query."""
 
 import sys
 import json

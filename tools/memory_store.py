@@ -1,14 +1,15 @@
 """Local, single-user memory: favorites, search history and preferences (SQLite)."""
 
 import json
-import os
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-DEFAULT_PATH = Path(__file__).resolve().parent.parent / "data" / "smartbuy.db"
+from tools.database import Database
+from tools.purchase_store import PurchaseStore
+
 HISTORY_LIMIT = 20
 
 _SCHEMA = """
@@ -32,10 +33,9 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
 
 
-class MemoryStore:
+class MemoryStore(Database):
     def __init__(self, path: str | Path | None = None):
-        self.path = Path(path or os.getenv("SMARTBUY_DB") or DEFAULT_PATH)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        super().__init__(path)
         with closing(self._connect()) as db:
             new = not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'prices'").fetchone()
             db.executescript(_SCHEMA)
@@ -49,17 +49,6 @@ class MemoryStore:
     def checkpoint_path(self) -> Path:
         """Where the workflow saves unfinished conversations."""
         return self.path.with_name(f"{self.path.stem}-checkpoints.db")
-
-    def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self.path, timeout=10)
-
-    def _write(self, sql: str, args: tuple = ()) -> None:
-        with closing(self._connect()) as db, db:
-            db.execute(sql, args)
-
-    def _read(self, sql: str, args: tuple = ()) -> list[tuple]:
-        with closing(self._connect()) as db:
-            return db.execute(sql, args).fetchall()
 
     def add_favorite(self, product: dict[str, Any]) -> None:
         self._write(
@@ -125,6 +114,15 @@ class MemoryStore:
                 reached.append(product)
         return reached
 
+    def drops(self) -> list[dict[str, Any]]:
+        """Saved products whose last recorded price is below the one before."""
+        found = []
+        for product in self.favorites():
+            history = self.price_history(product["offer_id"], product.get("seller_name"))
+            if len(history) >= 2 and history[-1]["price"] < history[-2]["price"]:
+                found.append({"product": product, "before": history[-2]["price"], "now": history[-1]["price"]})
+        return found
+
     def set_target(self, offer_id: str, price: float | None) -> None:
         if price:
             self._write("INSERT OR REPLACE INTO targets VALUES (?, ?)", (offer_id, price))
@@ -155,6 +153,7 @@ class MemoryStore:
         return {key: json.loads(value) for key, value in self._read("SELECT key, value FROM preferences")}
 
     def clear_all(self) -> None:
+        PurchaseStore(self.path).clear()
         with closing(self._connect()) as db, db:
             for table in ("favorites", "history", "preferences", "prices", "targets"):
                 db.execute(f"DELETE FROM {table}")

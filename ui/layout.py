@@ -6,19 +6,32 @@ from pathlib import Path
 import streamlit as st
 
 from tools.memory_store import MemoryStore
+from tools.purchase_store import PurchaseStore
 from config.translations import LANGUAGES, t
 
 UI_DIR = Path(__file__).resolve().parent
 REPOSITORY = "https://github.com/SlemaImen/smartbuy-ai"
 
 PAGES = {
+    "dashboard": ("7_Tableau_de_bord.py", "nav_dashboard", ":material/space_dashboard:"),
     "assistant": ("1_Assistant_AI.py", "nav_assistant", ":material/auto_awesome:"),
     "discover": ("0_Decouvrir.py", "nav_discover", ":material/travel_explore:"),
     "compare": ("2_Comparaison.py", "nav_compare", ":material/compare_arrows:"),
     "recommendations": ("5_Recommandations.py", "nav_recommendations", ":material/recommend:"),
     "prices": ("4_Suivi_des_prix.py", "nav_prices", ":material/notifications:"),
     "trust": ("6_Confiance.py", "nav_trust", ":material/verified_user:"),
+    "cart": ("8_Panier.py", "nav_cart", ":material/shopping_cart:"),
+    "orders": ("9_Commandes.py", "nav_orders", ":material/receipt_long:"),
+    "stats": ("10_Statistiques.py", "nav_stats", ":material/monitoring:"),
     "preferences": ("3_Preferences.py", "preferences", ":material/tune:"),
+}
+
+
+# Menu: links of the first group stay visible, the others open as lists.
+MENU = {
+    "": ("assistant", "dashboard", "cart"),
+    "menu_explore": ("discover", "compare", "recommendations", "trust"),
+    "menu_mine": ("prices", "orders", "stats", "preferences"),
 }
 
 
@@ -32,8 +45,14 @@ def init_session() -> str:
     return st.session_state.lang
 
 
+def is_dark() -> bool:
+    return getattr(st.context.theme, "type", None) == "dark"
+
+
 def apply_styles(lang: str) -> None:
     st.html(UI_DIR / "styles.css")
+    if is_dark():
+        st.html(UI_DIR / "dark.css")
     if lang == "ar":
         st.html(
             '<style>[data-testid="stMainBlockContainer"], [data-testid="stDialog"]'
@@ -62,14 +81,16 @@ def language_selector(lang: str) -> None:
 
 
 def navigation(lang: str):
-    counts = {"compare": len(st.session_state.compare), "prices": len(st.session_state.store.alerts())}
+    counts = {"compare": len(st.session_state.compare), "prices": len(st.session_state.store.alerts()),
+              "cart": len(PurchaseStore(st.session_state.store.path).cart())}
     pages = {}
     for name, (file, label, icon) in PAGES.items():
         title = t(label, lang) + (f" ({counts[name]})" if counts.get(name) else "")
         pages[name] = st.Page(UI_DIR / "views" / file, title=title, icon=icon, default=name == "assistant")
     st.session_state.pages = pages
-    st.logo(UI_DIR / "logo.svg", size="large")
-    return st.navigation(list(pages.values()), position="top")
+    st.logo(UI_DIR / ("logo-dark.svg" if is_dark() else "logo.svg"), size="large")
+    menu = {t(group, lang) if group else "": [pages[name] for name in names] for group, names in MENU.items()}
+    return st.navigation(menu, position="top")
 
 
 def go_to(name: str) -> None:
@@ -105,7 +126,7 @@ def how_it_works(lang: str) -> None:
 def footer(lang: str) -> None:
     st.markdown(
         '<div class="site-footer">'
-        f'<div><strong>SmartBuy AI</strong>{escape(t("app_desc", lang))}</div>'
+        f'<div><strong>Shopilot</strong>{escape(t("tagline", lang))} {escape(t("motto", lang))}</div>'
         f'<div><strong>{escape(t("footer_buying", lang))}</strong>{escape(t("no_purchase", lang))}</div>'
         f'<div><strong>{escape(t("footer_project", lang))}</strong>{escape(t("footer_sources", lang))} '
         f'<a href="{REPOSITORY}" target="_blank" rel="noopener">GitHub</a></div></div>',

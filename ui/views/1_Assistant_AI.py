@@ -16,6 +16,7 @@ from ui.components import comparison_view, details_view, plain, product_grid, re
 from ui.explanations import CRITERIA
 from ui.insights import price_view, trust_view
 from ui.layout import go_to, how_it_works, init_session
+from ui.purchase import order_head_html
 from ui.search import load_past_search, understood_criteria
 
 CARDS_SHOWN = 3
@@ -101,7 +102,7 @@ def suggestions(result: dict) -> list[str]:
         labels.append(t("sug_ram", lang))
     if len(products) >= 2:
         labels.append(t("sug_compare", lang))
-    labels.append(t("sug_trust", lang))
+    labels += [t("sug_trust", lang), t("sug_buy", lang)]
     return labels
 
 
@@ -184,6 +185,10 @@ def render_reply(entry: dict, index: int, is_last: bool) -> None:
             st.rerun()
     if reply.details_for:
         details_view(reply.details_for, lang)
+    if reply.in_cart and is_last and st.button(t("see_cart", lang), key=f"cart_{index}", type="primary", icon=":material/shopping_cart:"):
+        go_to("cart")
+    for order in reply.orders:
+        st.markdown(order_head_html(order, lang), unsafe_allow_html=True)
     if reply.trust:
         trust_view(reply.trust, lang)
     if reply.prices:
