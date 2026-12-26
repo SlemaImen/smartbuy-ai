@@ -11,6 +11,7 @@ from checkout.merchant_adapters.shopify_adapter import ShopifyAdapter
 from checkout.purchase_authorization import PurchaseAuthorization
 from integrations.shopify_client import ShopifyClient
 from models.order import Authorization, CartItem, Check, CheckoutSession, Order, PurchaseRequest, money, now
+from services import demo
 from security.audit_logger import AuditLogger
 from security.purchase_policy import SESSION_MINUTES, PurchaseRefused, review, verify_execution
 from security.spending_limits import SpendingLimits
@@ -18,7 +19,9 @@ from tools.purchase_store import PurchaseStore
 
 
 def default_adapters() -> list[MerchantAdapter]:
-    """In order of preference for a real purchase."""
+    """In order of preference for a real purchase. None in the public demo: only the sandbox is left."""
+    if demo.enabled():
+        return []
     return [ShopifyAdapter(ShopifyClient.from_env()), RedirectAdapter()]
 
 

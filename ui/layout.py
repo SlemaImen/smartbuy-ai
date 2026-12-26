@@ -8,6 +8,7 @@ import streamlit as st
 from tools.memory_store import MemoryStore
 from tools.purchase_store import PurchaseStore
 from config.translations import LANGUAGES, t
+from services import demo
 
 UI_DIR = Path(__file__).resolve().parent
 REPOSITORY = "https://github.com/SlemaImen/smartbuy-ai"
@@ -38,8 +39,10 @@ MENU = {
 def init_session() -> str:
     """Create the shared session state on first use and return the active language."""
     if "store" not in st.session_state:
-        st.session_state.store = MemoryStore()
+        st.session_state.store = MemoryStore(demo.new_visitor() if demo.enabled() else None)
         st.session_state.lang = st.session_state.store.preferences().get("lang", "fr")
+    if demo.enabled():
+        demo.enter(st.session_state.store.path.stem)
     st.session_state.setdefault("current_result", None)
     st.session_state.setdefault("compare", {})
     return st.session_state.lang
@@ -121,6 +124,14 @@ def how_it_works(lang: str) -> None:
     )
     st.subheader(t("how_it_works", lang), anchor=False)
     st.markdown(f'<ol class="steps">{steps}</ol>', unsafe_allow_html=True)
+
+
+def demo_notice(lang: str) -> None:
+    if demo.enabled():
+        st.markdown(
+            f'<div class="mode sandbox" role="note"><strong>{escape(t("demo_title", lang))}</strong>'
+            f'<span>{escape(t("demo_help", lang, n=demo.visitor_limit()))}</span></div>', unsafe_allow_html=True,
+        )
 
 
 def footer(lang: str) -> None:

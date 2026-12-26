@@ -12,6 +12,7 @@ from config.translations import t
 from models.order import MAX_QUANTITY, CartItem, PurchaseRequest
 from orchestration.purchase_workflow import PurchaseWorkflow
 from security.purchase_policy import PurchaseRefused
+from services import demo
 from services.cart import by_seller, grand_total
 from tools.purchase_store import PurchaseStore
 from ui.agent_view import LiveWork
@@ -122,9 +123,9 @@ else:
         review(blocked, waiting=False)
     groups = by_seller(items)
     with st.container(border=True, key="panel-delivery"):
-        choices = ("sandbox", "real")
+        choices = ("sandbox",) if demo.enabled() else ("sandbox", "real")
         kind = st.radio(
-            t("purchase_mode", lang), choices, index=int(bool(prefs.get("purchase_real"))), horizontal=True, key="purchase_mode",
+            t("purchase_mode", lang), choices, index=int(bool(prefs.get("purchase_real")) and len(choices) > 1), horizontal=True, key="purchase_mode",
             format_func=lambda c: t(f"purchase_{c}", lang), captions=[t(f"purchase_{c}_help", lang) for c in choices],
         )
         left, middle, right = st.columns(3)

@@ -85,6 +85,7 @@ smartbuy-ai/
 │   ├── product_research_agent.py   # Product page, cached
 │   ├── recommendation_builder.py   # Displayable results
 │   ├── cart.py                     # Totals by seller
+│   ├── demo.py                     # Public demo: separate visitors, limited searches
 │   ├── shopping_stats.py           # Spending and budget
 │   └── advice.py                   # Text templates, check of model-written text
 ├── tools/
@@ -110,6 +111,7 @@ smartbuy-ai/
 │   ├── test_insights.py            # Trust, prices, optional score and their pages
 │   ├── test_purchase.py            # Cart, limits, authorization, merchants, orders
 │   ├── test_purchase_pages.py      # Purchase screens
+│   ├── test_demo.py                # Public demo
 │   ├── test_ui_pages.py            # Interface (all pages, 4 languages)
 │   └── ...                         # Engines, normalizer, SerpApi
 ├── .streamlit/config.toml          # Theme: colors, font, corners
@@ -202,6 +204,24 @@ pytest tests/ -v
 The connector uses the `google_shopping` engine and maps its `shopping_results` into the project product model. Results are live retailer offers surfaced by Google Shopping; they are not generated from a local product catalog. If the key is missing, SerpApi fails, or no usable offers are found, the app returns a clear message and does not use local demo products. Seller names and links are shown with results.
 
 The CLI and Streamlit server log the search prompt and pipeline status. Search logs may contain the text you enter, so avoid including sensitive personal information.
+
+## Public demo
+
+By default the app has one shared profile: never publish it that way. With `SHOPILOT_DEMO=1`:
+
+- each visitor gets a separate, temporary space, lost when the page is reloaded and deleted after about two days;
+- only Sandbox purchases are possible, and the Shopify settings are ignored;
+- paid requests are limited to 5 per visit and 20 per day for everyone, and a search repeated within an hour is free;
+- no language model is called, so visitors cannot spend your credit.
+
+On [Streamlit Community Cloud](https://share.streamlit.io), choose `ui/streamlit_app.py` and Python 3.13, then add these **Secrets** in Advanced settings before deploying:
+
+```toml
+SHOPILOT_DEMO = "1"
+SERPAPI_API_KEY = "your-key"
+```
+
+Check that the "Public demo" banner is on every page before sharing the link. The limits can be changed with `SHOPILOT_DEMO_VISITOR_LIMIT` and `SHOPILOT_DEMO_DAILY_LIMIT`. Reloading the page starts a new visit, so the daily limit is the real protection. Its counter is a temporary file and can restart with the server: also watch your quota at SerpApi.
 
 ## Security notes and future MCP integration
 
@@ -324,7 +344,7 @@ What the user says in a message wins over saved preferences, which win over the 
 - One search uses one SerpApi request, up to three when several shops or brands are named, and as many again if nothing is found; opening the details of a product or checking its seller uses one more, once per session for both. Each "Check the price now" uses one.
 - A conversation message costs up to 3 model calls (a few more when an answer is invalid), a search from Discover 1. They are billed by the provider you configure, which receives your messages, saved notes and search results. Claude Opus 5.6 requires 30-day data retention. Search terms are sent to SerpApi.
 - Checking a real purchase uses up to one SerpApi request per product; the Sandbox uses none.
-- Favorites, recorded prices, cart, orders, history and preferences stay in `data/`, with the unfinished conversations. The app has a single local profile: do not host it for several users as is. **Preferences > Memory** erases everything.
+- Favorites, recorded prices, cart, orders, history and preferences stay in `data/`, with the unfinished conversations. The app has a single local profile: do not host it for several users without the [demo mode](#public-demo). **Preferences > Memory** erases everything.
 
 ### Interface
 

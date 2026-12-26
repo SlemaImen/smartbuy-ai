@@ -393,7 +393,7 @@ def merge_searches(state: WorkflowState) -> dict[str, Any]:
     products = [NormalizedProduct.model_validate(p) for batch in batches for p in batch["products"]]
     context.found = unique_offers(products, context.effective_request.stores) if len(batches) > 1 else products
     statuses = [b["status"] for b in batches]
-    status = next((s for s in ("live", "missing_key", "error", "crashed") if s in statuses), "no_results")
+    status = next((s for s in ("live", "missing_key", "demo_limit", "error", "crashed") if s in statuses), "no_results")
     context.search_status = "error" if status == "crashed" else status
     context.search_notice = None if products else next((b["notice"] for b in batches if b["notice"]), None)
 

@@ -1826,6 +1826,11 @@ T = {
     "stats_no_orders": {"fr": "Aucun achat réel enregistré pour l'instant.", "en": "No real purchase recorded yet.", "ar": "لا توجد مشتريات حقيقية مسجلة بعد.", "de": "Noch kein echter Kauf erfasst."},
     "stats_prices": {"fr": "Évolution des prix", "en": "Price evolution", "ar": "تطور الأسعار", "de": "Preisentwicklung"},
     "stats_brands": {"fr": "Marques les plus recommandées", "en": "Most recommended brands", "ar": "العلامات الأكثر توصية", "de": "Am häufigsten empfohlene Marken"},
+    "demo_title": {"fr": "Démo publique", "en": "Public demo", "ar": "عرض تجريبي عام", "de": "Öffentliche Demo"},
+    "demo_help": {"fr": "Achats simulés, {n} recherches max. par visite. Données temporaires : n'entrez rien de personnel.", "en": "Simulated purchases, up to {n} searches per visit. Temporary data: do not enter anything personal.", "ar": "مشتريات تجريبية و{n} عمليات بحث كحد أقصى لكل زيارة. بيانات مؤقتة: لا تُدخل معلومات شخصية.", "de": "Simulierte Käufe, höchstens {n} Suchen pro Besuch. Temporäre Daten: Geben Sie nichts Persönliches ein."},
+    "demo_simple": {"fr": "Mode simplifié : je comprends des mots-clés, pas les phrases complexes.", "en": "Simplified mode: I understand keywords, not complex sentences.", "ar": "الوضع المبسط: أفهم الكلمات المفتاحية فقط.", "de": "Einfacher Modus: Ich verstehe Stichwörter, keine komplexen Sätze."},
+    "demo_memory": {"fr": "Démo : vos données sont temporaires et séparées de celles des autres visiteurs.", "en": "Demo: your data is temporary and separate from other visitors'.", "ar": "عرض تجريبي: بياناتك مؤقتة ومنفصلة عن بيانات الزوار الآخرين.", "de": "Demo: Ihre Daten sind temporär und von denen anderer Besucher getrennt."},
+    "search_demo_limit": {"fr": "La démo n'a plus de recherche disponible pour l'instant. Vous pouvez encore utiliser vos résultats et le panier, ou revenir demain.", "en": "The demo has no search left for now. You can still use your results and the cart, or come back tomorrow.", "ar": "لم تعد هناك عمليات بحث متاحة في العرض حالياً. يمكنك استخدام نتائجك والسلة أو العودة غداً.", "de": "Die Demo hat derzeit keine Suche mehr frei. Sie können Ihre Ergebnisse und den Warenkorb weiter nutzen oder morgen wiederkommen."},
 }
 
 EXAMPLES = {

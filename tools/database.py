@@ -5,10 +5,15 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from services import demo
+
 DEFAULT_PATH = Path(__file__).resolve().parent.parent / "data" / "smartbuy.db"
 
 
 def database_path(path: str | Path | None = None) -> Path:
+    if path is None and demo.enabled():
+        # A shared database would show one visitor's data to the others.
+        raise RuntimeError("In demo mode, each visitor needs their own database")
     # The name dates from before Shopilot; keeping it keeps everyone's data.
     return Path(path or os.getenv("SHOPILOT_DB") or os.getenv("SMARTBUY_DB") or DEFAULT_PATH)
 
