@@ -1,6 +1,20 @@
 # SmartBuy AI
 
-A personal shopping assistant you talk to: it asks what matters, searches live offers, shows them with images, refines on request and remembers your favorites. It is a multi-agent system: [LangGraph](https://github.com/langchain-ai/langgraph) runs the workflow, nine specialized [SmolAgents](https://github.com/huggingface/smolagents) agents do the work, and rule-based, goal-based and utility-based engines compute every price check and score.
+A personal shopping assistant you talk to: it asks what matters, searches live offers, shows them with images, refines on request, checks sellers and follows the prices of what you save. It is a multi-agent system: [LangGraph](https://github.com/langchain-ai/langgraph) runs the workflow, nine specialized [SmolAgents](https://github.com/huggingface/smolagents) agents do the work, and rule-based, goal-based and utility-based engines compute every price check and score.
+
+## Pages
+
+| Page | What it is for |
+|---|---|
+| **Assistant** (home) | Talk to SmartBuy, set a budget and a country, reopen recent searches, see price alerts |
+| **Discover** | Search with filters, then narrow the results by price, brand and merchant without a new search |
+| **Compare** | 2 to 4 products side by side; delivery, returns, warranty and seller rating on request |
+| **Advice** | Best match, best value, best budget and best quality, with advantages, drawbacks and missing information |
+| **Price watch** | Saved products, recorded prices, chart and target price |
+| **Trust** | What the source says about a seller, SmartBuy's own assessment, and what is unknown |
+| **Preferences** | Usual budget, brands, merchants, country, ranking method and weights, memory |
+
+The interface is available in French, English, Arabic (right-to-left) and German. SmartBuy never buys anything: it links to the seller. Without a language model key it still works, in a simplified mode based on keywords.
 
 ## Project Structure
 
@@ -89,6 +103,9 @@ smartbuy-ai/
 ### 1. Install dependencies
 
 ```bash
+git clone https://github.com/SlemaImen/smartbuy-ai.git
+cd smartbuy-ai
+
 # Create and activate a virtual environment (recommended)
 python -m venv .venv
 
@@ -259,7 +276,7 @@ What the user says in a message wins over saved preferences, which win over the 
 
 - One search uses one SerpApi request, up to three when several shops or brands are named, and as many again if nothing is found; opening the details of a product or checking its seller uses one more, once per session for both. Each "Check the price now" uses one.
 - A conversation message costs up to 3 model calls (a few more when an answer is invalid), a search from Discover 1. They are billed by the provider you configure, which receives your messages, saved notes and search results. Claude Opus 5.6 requires 30-day data retention. Search terms are sent to SerpApi.
-- Favorites, history and preferences stay in `data/`, with the unfinished conversations. The app has a single local profile: do not host it for several users as is. **Preferences > Memory** erases everything.
+- Favorites, recorded prices, history and preferences stay in `data/`, with the unfinished conversations. The app has a single local profile: do not host it for several users as is. **Preferences > Memory** erases everything.
 
 ### Interface
 
