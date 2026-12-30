@@ -56,7 +56,7 @@ def navigation(lang: str, user: User | None):
     if demo.enabled():
         names.remove("profile")
     listed = [name for group in MENU.values() for name in group if name in names] if opened else []
-    home, counts = ("dashboard" if user else "assistant" if opened else "landing"), {}
+    home, counts = ("dashboard" if opened else "landing"), {}
     if opened:
         store = st.session_state.store
         counts = {"compare": len(st.session_state.compare), "prices": len(store.alerts()),
@@ -88,7 +88,7 @@ def redirect(page, user: User | None) -> None:
     pages = st.session_state.pages
     name = next(name for name, known in pages.items() if known.url_path == page.url_path)
     if name in PUBLIC and is_open(user):
-        go_to(st.session_state.pop("after_login", None) or ("dashboard" if user else "assistant"))
+        go_to(st.session_state.pop("after_login", None) or "dashboard")
     elif name not in PUBLIC and not is_open(user):
         st.session_state.after_login = name
         go_to("login")
