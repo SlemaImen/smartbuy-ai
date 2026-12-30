@@ -1,0 +1,15 @@
+<!-- behind -->
+<path d="M99 264q-34 14-30 44t38 32" fill="none" stroke="url(#arm)" stroke-width="29" stroke-linecap="round"/>
+<path d="M301 262q30 34 84 16" fill="none" stroke="url(#arm)" stroke-width="29" stroke-linecap="round"/>
+<!-- front: a product card above the open hand -->
+<style>.offer { animation: offer 3.600s ease-in-out infinite; } @keyframes offer { 50% { transform: translateY(-7px); } }</style>
+<circle cx="100" cy="262" r="22" fill="url(#metal)"/><circle cx="110" cy="338" r="19" fill="url(#metal)"/><circle cx="300" cy="262" r="22" fill="url(#metal)"/>
+<ellipse class="pulse" cx="398" cy="244" rx="52" ry="14" fill="url(#glow)"/>
+<path d="M372 262l-12-12M392 256v-6M410 258l10-11" stroke="#2563EB" stroke-width="11" stroke-linecap="round"/><circle cx="392" cy="274" r="21" fill="url(#metal)"/>
+<g class="offer">
+  <rect x="343" y="74" width="112" height="152" rx="17" fill="url(#card)" stroke="#C6D3EC" stroke-width="3"/><rect x="354" y="85" width="90" height="70" rx="10" fill="#DCE8FF"/>
+  <path d="M373 130v-9a26 26 0 0 1 52 0v9" fill="none" stroke="#2563EB" stroke-width="7"/><rect x="367" y="121" width="14" height="24" rx="7" fill="url(#screen)"/><rect x="417" y="121" width="14" height="24" rx="7" fill="url(#screen)"/>
+  <g fill="#F59E0B"><path id="s" d="M364 166l2.600 5.300 5.800.8-4.200 4.100 1 5.800-5.200-2.700-5.200 2.700 1-5.800-4.200-4.100 5.800-.8z"/><use href="#s" x="17"/><use href="#s" x="34"/><use href="#s" x="51"/><use href="#s" x="68"/></g>
+  <path d="M360 198h50M360 211h32" stroke="#B4C3E0" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="444" cy="80" r="21" fill="url(#screen)" stroke="#FFF" stroke-width="4"/><path d="M434 80l7 8 14-16" fill="none" stroke="#FFF" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round"/>
+</g>

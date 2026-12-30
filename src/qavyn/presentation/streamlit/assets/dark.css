@@ -1,0 +1,24 @@
+:root {
+    --ink: #E8EDF7;
+    --muted: #9BA8C0;
+    --line: #25314D;
+    --card: #131C31;
+    --accent-text: #93B8FF;
+    --accent-tint: #1B2B50;
+    --ai: #8B5CF6;
+    --ai-text: #C4B5FD;
+    --ai-tint: #2B2453;
+    --ai-soft: #1A1D3A;
+    --track: #2C3A5A;
+    --neutral: #1D2840;
+    --success: #4ADE80;
+    --success-tint: #12301F;
+    --amber: #E5B662;
+    --amber-tint: #33291A;
+    --danger: #FF9A8F;
+    --danger-tint: #3A1F1C;
+    --glass: rgba(19, 28, 49, .7);
+    --header: rgba(11, 17, 32, .82);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    --shadow-hover: 0 12px 28px rgba(0, 0, 0, .4);
+}

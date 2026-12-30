@@ -1,0 +1,15 @@
+/* Arabic: the page reads from the right, menu included. */
+[data-testid="stMainBlockContainer"], [data-testid="stDialog"], [data-testid="stSidebar"], [data-testid="stHeader"] {
+    direction: rtl; text-align: right;
+}
+[data-testid="stMain"] :is([data-testid="stElementContainer"], [data-testid="stMarkdown"], [data-testid="stCaptionContainer"]),
+[data-testid="stDialog"] [data-testid="stMarkdown"],
+[data-testid="stChatMessageContent"], [data-testid="stChatMessageContent"] :is([data-testid="stMarkdownContainer"], p, li, div) {
+    text-align: right;
+}
+[data-testid="stChatInputTextArea"] { direction: rtl; }
+[data-testid="stAppViewContainer"] { flex-direction: row-reverse; }
+/* Folded, the menu leaves by the right. */
+body:has([data-testid="stExpandSidebarButton"]) [data-testid="stSidebar"] { transform: translateX(300px) !important; }
+.st-key-language { right: auto; left: 1.25rem; }
+[data-testid="stToolbar"] { padding-right: 1.25rem; }

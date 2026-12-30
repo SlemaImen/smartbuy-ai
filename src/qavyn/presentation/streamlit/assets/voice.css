@@ -1,0 +1,20 @@
+.voice { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-family: inherit; }
+button {
+    display: inline-flex; align-items: center; gap: .45rem; min-height: 40px; padding: .4rem .95rem; cursor: pointer;
+    font: inherit; font-size: .9rem; font-weight: 600; color: var(--accent-text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 22px;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: default; }
+button[hidden] { display: none; }
+svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* The same red in both themes: white text needs a dark one. */
+.mic.on { background: #B42318; border-color: #B42318; color: #FFF; }
+.mic.on svg { animation: beat 1.2s ease-in-out infinite; }
+.listen.on { background: var(--accent-tint); border-color: var(--accent); }
+.status { flex: 1 1 12rem; min-width: 0; margin: 0; font-size: .9rem; color: var(--muted); overflow-wrap: anywhere; }
+.status:empty { display: none; }
+@keyframes beat { 50% { transform: scale(1.25); } }
+@media (max-width: 640px) { button { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .mic.on svg { animation: none; } }

@@ -1,0 +1,12 @@
+pydantic>=2.0
+streamlit>=1.68
+pytest>=7.0
+requests>=2.31
+python-dotenv>=1.0
+pandas>=2.0
+plotly>=5.18
+anthropic>=2.25,<3
+smolagents[openai]>=1.26,<2
+langgraph>=1.3,<2
+langgraph-checkpoint-sqlite>=3.2,<4
+argon2-cffi>=23.1,<26

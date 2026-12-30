@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3B82F6"/><stop offset="1" stop-color="#1E3A9E"/></linearGradient>
+    <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#C9D6EE"/></linearGradient>
+    <linearGradient id="visor" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#24304F"/><stop offset="1" stop-color="#10172A"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#06B6D4" stop-opacity=".75"/><stop offset="1" stop-color="#06B6D4" stop-opacity="0"/></radialGradient>
+  </defs>
+  <circle cx="60" cy="60" r="60" fill="url(#bg)"/>
+  <path d="M60 30V19" stroke="#DCE8FF" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="17" r="5.500" fill="#67E8F9"/>
+  <rect x="13" y="52" width="13" height="26" rx="6.500" fill="#8B5CF6"/><rect x="94" y="52" width="13" height="26" rx="6.500" fill="#8B5CF6"/>
+  <rect x="21" y="29" width="78" height="68" rx="29" fill="url(#shell)"/>
+  <rect x="30" y="41" width="60" height="43" rx="20" fill="url(#visor)"/>
+  <circle cx="47" cy="59" r="13" fill="url(#glow)"/><circle cx="73" cy="59" r="13" fill="url(#glow)"/>
+  <ellipse cx="47" cy="59" rx="5.800" ry="7.200" fill="#67E8F9"/><ellipse cx="73" cy="59" rx="5.800" ry="7.200" fill="#67E8F9"/>
+  <circle cx="49" cy="56" r="2" fill="#FFF"/><circle cx="75" cy="56" r="2" fill="#FFF"/>
+  <path d="M52 72.500a10 10 0 0 0 16 0" fill="none" stroke="#67E8F9" stroke-width="3.200" stroke-linecap="round"/>
+</svg>

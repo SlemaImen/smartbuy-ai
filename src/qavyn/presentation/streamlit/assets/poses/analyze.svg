@@ -1,0 +1,15 @@
+<!-- behind: a phone being examined, and the resting arm -->
+<rect x="352" y="150" width="96" height="176" rx="18" fill="#1B2540" stroke="#5B6B8F" stroke-width="2"/><rect x="360" y="160" width="80" height="156" rx="11" fill="url(#card)"/>
+<rect x="372" y="176" width="56" height="50" rx="9" fill="url(#bag)"/><path d="M372 244h56M372 260h40M372 276h50" stroke="#B4C3E0" stroke-width="7" stroke-linecap="round"/>
+<path d="M99 264q-34 14-30 44t38 32" fill="none" stroke="url(#arm)" stroke-width="29" stroke-linecap="round"/>
+<!-- front -->
+<style>.scan { animation: scan 2.600s ease-in-out infinite; } @keyframes scan { 0%, 100% { transform: translate(0, -14px); } 50% { transform: translate(8px, 22px); } }</style>
+<circle cx="100" cy="262" r="22" fill="url(#metal)"/><circle cx="110" cy="338" r="19" fill="url(#metal)"/>
+<g class="scan">
+  <path d="M301 264q18 40 46 34" fill="none" stroke="url(#arm)" stroke-width="29" stroke-linecap="round"/>
+  <path d="M352 292l28-34" stroke="#1E3A9E" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="404" cy="222" r="46" fill="#CFFAFE" opacity=".55"/><path d="M382 206a28 28 0 0 1 20-14" fill="none" stroke="#FFF" stroke-width="7" stroke-linecap="round"/>
+  <path d="M387 224l12 12 23-25" fill="none" stroke="#1D4ED8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="404" cy="222" r="46" fill="none" stroke="url(#metal)" stroke-width="11"/><circle cx="352" cy="294" r="21" fill="url(#metal)"/>
+</g>
+<circle cx="300" cy="262" r="22" fill="url(#metal)"/>

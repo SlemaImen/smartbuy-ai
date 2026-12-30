@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-70 -14 540 523" width="540" height="523">
+  <!-- The body every pose shares. components/mascot.py puts the pose in place of {behind} and {front}. -->
+  <style>
+    .eye { animation: blink 5s infinite; transform-box: fill-box; transform-origin: center; }
+    .pulse { animation: pulse 2.400s ease-in-out infinite; }
+    .happy { display: none; }
+    @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+    @keyframes pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+  </style>
+  <defs>
+    <linearGradient id="shell" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#FFFFFF"/><stop offset=".55" stop-color="#F1F5FD"/><stop offset="1" stop-color="#B9C8E6"/></linearGradient>
+    <linearGradient id="arm" gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="350"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#C6D3EC"/></linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5B8DF8"/><stop offset=".5" stop-color="#2563EB"/><stop offset="1" stop-color="#1E46B8"/></linearGradient>
+    <linearGradient id="visor" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#24304F"/><stop offset="1" stop-color="#10172A"/></linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8B5CF6"/><stop offset="1" stop-color="#2563EB"/></linearGradient>
+    <linearGradient id="jet" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#67E8F9" stop-opacity=".85"/><stop offset="1" stop-color="#67E8F9" stop-opacity="0"/></linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#E9EFFB"/></linearGradient>
+    <linearGradient id="bag" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#C084FC"/><stop offset="1" stop-color="#5B7CF6"/></linearGradient>
+    <linearGradient id="warm" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FBBF5C"/><stop offset="1" stop-color="#F472B6"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#22D3EE" stop-opacity=".75"/><stop offset="1" stop-color="#22D3EE" stop-opacity="0"/></radialGradient>
+    <radialGradient id="floor"><stop stop-color="#2563EB" stop-opacity=".36"/><stop offset="1" stop-color="#2563EB" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="200" cy="490" rx="125" ry="15" fill="url(#floor)"/>
+  {behind}
+
+  <!-- legs and jets -->
+  <g class="pulse"><path d="M146 424h42q-4 36-21 52q-17-16-21-52z" fill="url(#jet)"/><path d="M212 424h42q-4 36-21 52q-17-16-21-52z" fill="url(#jet)"/></g>
+  <rect x="150" y="362" width="34" height="42" rx="12" fill="url(#metal)"/><rect x="216" y="362" width="34" height="42" rx="12" fill="url(#metal)"/>
+  <path d="M135 418c0-17 13-28 32-28s32 11 32 28c0 13-13 19-32 19s-32-6-32-19z" fill="url(#shell)"/><path d="M201 418c0-17 13-28 32-28s32 11 32 28c0 13-13 19-32 19s-32-6-32-19z" fill="url(#shell)"/>
+
+  <!-- body -->
+  <rect x="164" y="206" width="72" height="34" rx="10" fill="url(#metal)"/>
+  <path d="M106 272c0-28 20-46 48-46h92c28 0 48 18 48 46v38c0 44-34 70-94 70s-94-26-94-70z" fill="url(#shell)"/>
+  <path d="M112 338c14 28 43 42 88 42s74-14 88-42c-23 15-52 21-88 21s-65-6-88-21z" fill="url(#metal)"/>
+  <circle cx="200" cy="295" r="46" fill="#FFF"/><circle cx="200" cy="295" r="40" fill="url(#screen)"/>
+  <path d="M176 277h9l7 30h25l7-21h-36" fill="none" stroke="#FFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="195" cy="318" r="4.500" fill="#FFF"/><circle cx="214" cy="318" r="4.500" fill="#FFF"/>
+
+  <!-- head -->
+  <g transform="rotate(-4 200 215)">
+    <path d="M200 58V30" stroke="#2563EB" stroke-width="9" stroke-linecap="round"/>
+    <circle class="pulse" cx="200" cy="20" r="25" fill="url(#glow)"/><circle cx="200" cy="20" r="11" fill="#67E8F9"/>
+    <rect x="68" y="104" width="34" height="64" rx="15" fill="url(#metal)"/><rect x="298" y="104" width="34" height="64" rx="15" fill="url(#metal)"/>
+    <rect x="84" y="50" width="232" height="170" rx="74" fill="url(#shell)"/>
+    <rect x="107" y="80" width="186" height="114" rx="54" fill="url(#visor)"/>
+    <path d="M129 104c8-7 19-11 33-11" fill="none" stroke="#FFF" stroke-width="5" stroke-linecap="round" opacity=".25"/>
+    <circle cx="162" cy="130" r="33" fill="url(#glow)" opacity=".7"/><circle cx="238" cy="130" r="33" fill="url(#glow)" opacity=".7"/>
+    <g class="open">
+      <g class="eye"><ellipse cx="162" cy="130" rx="15" ry="19" fill="#67E8F9"/><circle cx="167" cy="122" r="5.500" fill="#FFF"/></g>
+      <g class="eye"><ellipse cx="238" cy="130" rx="15" ry="19" fill="#67E8F9"/><circle cx="243" cy="122" r="5.500" fill="#FFF"/></g>
+      <path d="M179 161a26 26 0 0 0 42 0" fill="none" stroke="#67E8F9" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <g class="happy" fill="none" stroke="#67E8F9" stroke-width="8" stroke-linecap="round">
+      <path d="M147 135q15-22 30 0M223 135q15-22 30 0"/><path d="M178 153h44q-4 24-22 24t-22-24z" fill="#67E8F9" stroke-width="5" stroke-linejoin="round"/>
+    </g>
+    <ellipse cx="136" cy="158" rx="10" ry="5.500" fill="#A78BFA" opacity=".6"/><ellipse cx="264" cy="158" rx="10" ry="5.500" fill="#A78BFA" opacity=".6"/>
+  </g>
+  {front}
+  <style>@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+</svg>

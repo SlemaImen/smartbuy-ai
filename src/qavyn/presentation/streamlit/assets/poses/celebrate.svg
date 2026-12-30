@@ -1,0 +1,16 @@
+<!-- behind: confetti and raised arms -->
+<g class="fall">
+  <g fill="#8B5CF6"><rect x="-44" y="60" width="13" height="8" rx="2" transform="rotate(30 -38 64)"/><rect x="330" y="20" width="13" height="8" rx="2" transform="rotate(-35 336 24)"/><circle cx="30" cy="8" r="5"/></g>
+  <g fill="#F59E0B"><rect x="50" y="34" width="13" height="8" rx="2" transform="rotate(-25 56 38)"/><circle cx="428" cy="42" r="6"/><circle cx="-30" cy="250" r="5"/></g>
+  <g fill="#22D3EE"><circle cx="-14" cy="26" r="6"/><rect x="376" y="50" width="13" height="8" rx="2" transform="rotate(50 382 54)"/><circle cx="440" cy="330" r="5"/></g>
+  <g fill="#F472B6"><circle cx="290" cy="6" r="5"/><rect x="-54" y="150" width="13" height="8" rx="2" transform="rotate(-50 -48 154)"/><rect x="436" y="96" width="12" height="8" rx="2" transform="rotate(20 442 100)"/></g>
+</g>
+<path d="M99 262q-54-8-58-78M301 262q54-8 58-78" fill="none" stroke="url(#arm)" stroke-width="29" stroke-linecap="round"/>
+<!-- front -->
+<style>.open { display: none; } .happy { display: inline; } .fall { animation: fall 2.800s ease-in-out infinite; } @keyframes fall { 50% { transform: translateY(12px); } }</style>
+<circle cx="100" cy="262" r="22" fill="url(#metal)"/><circle cx="300" cy="262" r="22" fill="url(#metal)"/>
+<path d="M29 158l-10-15M40 153v-19M52 158l10-14" stroke="#2563EB" stroke-width="11" stroke-linecap="round"/><circle cx="40" cy="172" r="21" fill="url(#metal)"/>
+<path d="M383 194v-12a19 19 0 0 1 38 0v12" fill="none" stroke="#7C5CE0" stroke-width="6"/>
+<path d="M360 190h84l8 96q0 8-8 8h-84q-8 0-8-8z" fill="url(#warm)"/><path d="M360 190h20l-6 104h-14q-8 0-8-8z" fill="#FFF" opacity=".22"/>
+<path d="M392 240l12 12 22-24" fill="none" stroke="#FFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M364 178q20-14 38-14" fill="none" stroke="#2563EB" stroke-width="11" stroke-linecap="round"/><circle cx="360" cy="176" r="21" fill="url(#metal)"/>

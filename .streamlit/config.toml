@@ -1,0 +1,43 @@
+[client]
+toolbarMode = "minimal"
+# Technical details of an error go to the server log, never to the visitor.
+showErrorDetails = "none"
+
+# Light or dark follows the browser's setting. The same colors are in assets/styles.css and dark.css.
+[theme]
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap, sans-serif"
+baseRadius = "14px"
+buttonRadius = "12px"
+showWidgetBorder = true
+chartCategoricalColors = ["#2563EB", "#D97706", "#0D9488"]
+
+[theme.light]
+primaryColor = "#2563EB"
+backgroundColor = "#F7F9FC"
+secondaryBackgroundColor = "#EAF0F9"
+textColor = "#10172A"
+linkColor = "#1D4ED8"
+borderColor = "#E2E8F2"
+
+[theme.dark]
+primaryColor = "#2563EB"
+backgroundColor = "#0B1120"
+secondaryBackgroundColor = "#1D2840"
+textColor = "#E8EDF7"
+linkColor = "#93B8FF"
+borderColor = "#25314D"
+
+# The sidebar is navy in both modes.
+[theme.light.sidebar]
+primaryColor = "#3B82F6"
+backgroundColor = "#10172A"
+secondaryBackgroundColor = "#1C2740"
+textColor = "#E4EAF6"
+borderColor = "#263250"
+
+[theme.dark.sidebar]
+primaryColor = "#3B82F6"
+backgroundColor = "#080D19"
+secondaryBackgroundColor = "#1D2840"
+textColor = "#E4EAF6"
+borderColor = "#1F2A44"

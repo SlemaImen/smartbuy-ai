@@ -1,0 +1,17 @@
+<!-- behind -->
+<path d="M99 262q-54 4-62-40M301 262q54 4 62-40" fill="none" stroke="url(#arm)" stroke-width="29" stroke-linecap="round"/>
+<!-- front: two price tags; the one in green is the better offer -->
+<style>.left { animation: weigh 3.200s ease-in-out infinite; } .right { animation: weigh 3.200s ease-in-out -1.600s infinite; } @keyframes weigh { 0%, 100% { transform: translateY(5px); } 50% { transform: translateY(-5px); } }</style>
+<circle cx="100" cy="262" r="22" fill="url(#metal)"/><circle cx="300" cy="262" r="22" fill="url(#metal)"/>
+<g class="left">
+  <path d="M-58 122l42-42q7-7 14 0l42 42v76q0 12-12 12h-74q-12 0-12-12z" fill="url(#card)" stroke="#C6D3EC" stroke-width="3"/><circle cx="-9" cy="103" r="7" fill="#10172A" opacity=".55"/>
+  <g fill="none" stroke="#64748B" stroke-width="7" stroke-linecap="round"><path d="M-14 140a17 17 0 1 0 0 28M-44 149h22M-44 159h22"/><path d="M27 140a17 17 0 1 0 0 28M-3 149h22M-3 159h22"/></g>
+  <path d="M-38 190h58" stroke="#F59E0B" stroke-width="8" stroke-linecap="round"/><circle cx="34" cy="214" r="21" fill="url(#metal)"/>
+</g>
+<g class="right">
+  <path d="M360 122l42-42q7-7 14 0l42 42v76q0 12-12 12h-74q-12 0-12-12z" fill="url(#card)" stroke="#22C55E" stroke-width="5"/><circle cx="409" cy="103" r="7" fill="#10172A" opacity=".55"/>
+  <path d="M424 138a18 18 0 1 0 0 30M391 148h24M391 158h24" fill="none" stroke="#15803D" stroke-width="8" stroke-linecap="round"/>
+  <path d="M390 190h24" stroke="#22C55E" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="446" cy="106" r="19" fill="#16A34A" stroke="#FFF" stroke-width="4"/><path d="M437 106l7 7 12-14" fill="none" stroke="#FFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="366" cy="214" r="21" fill="url(#metal)"/>
+</g>
